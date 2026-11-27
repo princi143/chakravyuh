@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import itertools
 import shutil
 import time
 import uuid
@@ -53,12 +54,36 @@ _jobs: dict[str, dict] = {}                     # job_id -> {status, progress, r
 _auth = AuthManager()
 _integrity = IntegrityMonitor()
 _security_log: list[dict] = []   # commander-visible log of config changes + tamper events
+_pending_changes: dict[int, dict] = {}   # id -> {key, old, new, reason, requested_by, status, ...}
+_pending_change_id_counter = itertools.count(1)
 
 
 def _log_security_event(kind: str, detail: str, actor: str = "system") -> None:
     _security_log.append({
         "timestamp": time.time(), "kind": kind, "detail": detail, "actor": actor,
     })
+
+
+def _log_blind_spot_transition(zone_id: str, transition: Optional[dict], frame_idx: Optional[int] = None) -> None:
+    """Log a BlindSpotAnalyzer.check_coverage_alert() transition, if one fired this frame."""
+    if transition is None:
+        return
+    frac = transition["low_reliability_fraction"]
+    where = f" (frame {frame_idx})" if frame_idx is not None else ""
+    if transition["transition"] == "degraded":
+        _log_security_event(
+            "blind_spot_coverage_degraded",
+            f"zone '{zone_id}': low-reliability coverage fraction {frac:.2f} "
+            f"crossed threshold {transition['threshold']:.2f}{where}",
+            actor="system",
+        )
+    else:
+        _log_security_event(
+            "blind_spot_coverage_recovered",
+            f"zone '{zone_id}': low-reliability coverage fraction {frac:.2f} "
+            f"recovered below {transition['threshold']:.2f}{where}",
+            actor="system",
+        )
 
 
 async def require_session(chakravyuh_session: Optional[str] = Cookie(default=None)) -> Session:
@@ -77,6 +102,8 @@ async def require_commander(session: Session = Depends(require_session)) -> Sess
 async def _integrity_check_loop():
     while True:
         await asyncio.sleep(5)
+        if not config.INTEGRITY_MONITORING_ENABLED:
+            continue
         for event in _integrity.check():
             _log_security_event("file_tampered_on_disk", event.detail, actor="unknown")
 
@@ -93,9 +120,29 @@ def login(payload: dict):
     username, password = payload.get("username", ""), payload.get("password", "")
     session = _auth.authenticate(username, password)
     if not session:
+        _log_security_event("failed_login", f"failed login attempt for username '{username}'", actor=username or "unknown")
         raise HTTPException(401, "Invalid username or password")
-    resp = JSONResponse({"ok": True, "username": session.username, "role": session.role, "display_name": session.display_name})
+    resp = JSONResponse({
+        "ok": True, "username": session.username, "role": session.role,
+        "display_name": session.display_name, "must_change_password": session.must_change_password,
+    })
     resp.set_cookie("chakravyuh_session", session.token, httponly=True, samesite="lax")
+    return resp
+
+
+@app.post("/api/auth/change-password")
+def change_password(payload: dict, session: Session = Depends(require_session)):
+    old_password = payload.get("old_password", "")
+    new_password = payload.get("new_password", "")
+    ok, err = _auth.change_password(session.username, old_password, new_password)
+    if not ok:
+        raise HTTPException(400, err)
+    _log_security_event("password_changed", f"{session.username} changed their own password", actor=session.username)
+    resp = JSONResponse({"ok": True})
+    # change_password() invalidated every session for this user, including
+    # the one making this request -- clear the cookie so the client re-logs-in
+    # with the new password rather than holding a dead session token.
+    resp.delete_cookie("chakravyuh_session")
     return resp
 
 
@@ -110,7 +157,10 @@ def logout(chakravyuh_session: Optional[str] = Cookie(default=None)):
 
 @app.get("/api/auth/me")
 def me(session: Session = Depends(require_session)):
-    return {"username": session.username, "role": session.role, "display_name": session.display_name}
+    return {
+        "username": session.username, "role": session.role,
+        "display_name": session.display_name, "must_change_password": session.must_change_password,
+    }
 
 
 @app.get("/api/security-log")
@@ -149,30 +199,117 @@ def get_config(_: Session = Depends(require_session)):
         "threat_medium_score": config.THREAT_MEDIUM_SCORE,
         "threat_high_score": config.THREAT_HIGH_SCORE,
         "default_zones": config.DEFAULT_ZONES,
+        "integrity_monitoring_enabled": config.INTEGRITY_MONITORING_ENABLED,
     }
+
+
+TUNABLE_CONFIG_KEYS = ("YOLO_CONF_THRESHOLD", "THREAT_MEDIUM_SCORE", "THREAT_HIGH_SCORE")
 
 
 @app.put("/api/config")
 def update_config(payload: dict, session: Session = Depends(require_session)):
     """
-    Live threshold changes. ANY change here -- whoever makes it, officer or
-    commander -- is logged and raises a security event visible to the
-    commander, because the commander's job is to know when the system's
-    behavior has changed, not to approve every tweak in advance.
+    Two tiers, per the distinction in config.HIGH_IMPACT_CONFIG_KEYS:
+
+    - Ordinary tunable thresholds (detection/alert knobs): apply immediately,
+      but a non-empty `reason` is now REQUIRED and recorded with the old/new
+      value, because "what changed" without "why" is an audit log a
+      commander can't actually act on.
+    - High-impact keys (currently just whether integrity monitoring itself
+      is on): never applied immediately, regardless of who requests it --
+      queued in _pending_changes for a commander to approve or reject via
+      /api/config/pending/{id}/(approve|reject). Disabling your own tamper
+      detector is exactly the kind of change that shouldn't take effect the
+      instant someone asks for it.
     """
+    reason = (payload.get("reason") or "").strip()
+    if not reason:
+        raise HTTPException(400, "A non-empty 'reason' is required for any config change")
+
     applied = {}
-    for key in ("YOLO_CONF_THRESHOLD", "THREAT_MEDIUM_SCORE", "THREAT_HIGH_SCORE"):
+    queued = []
+
+    for key in TUNABLE_CONFIG_KEYS:
         if key in payload:
             old = getattr(config, key)
             setattr(config, key, payload[key])
             applied[key] = {"old": old, "new": payload[key]}
 
-    if not applied:
+    for key in config.HIGH_IMPACT_CONFIG_KEYS:
+        if key in payload:
+            old = getattr(config, key)
+            new = payload[key]
+            change_id = next(_pending_change_id_counter)
+            _pending_changes[change_id] = {
+                "id": change_id, "key": key, "old": old, "new": new, "reason": reason,
+                "requested_by": session.username, "requested_at": time.time(), "status": "pending",
+            }
+            queued.append(change_id)
+            _log_security_event(
+                "config_change_requested",
+                f"{session.username} requested {key}: {old} -> {new} (reason: {reason}) -- pending commander approval (#{change_id})",
+                actor=session.username,
+            )
+
+    if not applied and not queued:
         raise HTTPException(400, "No recognized config fields in payload")
 
-    event = _integrity.record_api_config_change(session.username, applied)
-    _log_security_event("config_changed_via_api", event.detail, actor=session.username)
-    return {"ok": True, "applied": applied, "note": "logged as a security event for the commander"}
+    if applied:
+        event = _integrity.record_api_config_change(session.username, {**applied, "reason": reason})
+        _log_security_event("config_changed_via_api", event.detail, actor=session.username)
+
+    return {
+        "ok": True, "applied": applied, "pending_change_ids": queued,
+        "note": "tunable changes applied and logged; high-impact changes queued for commander approval" if queued else "logged as a security event for the commander",
+    }
+
+
+@app.get("/api/config/pending")
+def list_pending_changes(_: Session = Depends(require_commander)):
+    return sorted(_pending_changes.values(), key=lambda c: c["requested_at"], reverse=True)
+
+
+@app.post("/api/config/pending/{change_id}/approve")
+def approve_pending_change(change_id: int, session: Session = Depends(require_commander)):
+    change = _pending_changes.get(change_id)
+    if not change:
+        raise HTTPException(404, "No such pending change")
+    if change["status"] != "pending":
+        raise HTTPException(400, f"Change #{change_id} is already {change['status']}")
+    setattr(config, change["key"], change["new"])
+    change["status"] = "approved"
+    change["decided_by"] = session.username
+    change["decided_at"] = time.time()
+    _log_security_event(
+        "config_change_approved",
+        f"{session.username} approved #{change_id}: {change['key']} {change['old']} -> {change['new']} "
+        f"(requested by {change['requested_by']}, reason: {change['reason']})",
+        actor=session.username,
+    )
+    return {"ok": True, "change": change}
+
+
+@app.post("/api/config/pending/{change_id}/reject")
+def reject_pending_change(change_id: int, payload: dict, session: Session = Depends(require_commander)):
+    change = _pending_changes.get(change_id)
+    if not change:
+        raise HTTPException(404, "No such pending change")
+    if change["status"] != "pending":
+        raise HTTPException(400, f"Change #{change_id} is already {change['status']}")
+    rejection_reason = (payload.get("reason") or "").strip()
+    if not rejection_reason:
+        raise HTTPException(400, "A non-empty 'reason' is required to reject a change")
+    change["status"] = "rejected"
+    change["decided_by"] = session.username
+    change["decided_at"] = time.time()
+    change["rejection_reason"] = rejection_reason
+    _log_security_event(
+        "config_change_rejected",
+        f"{session.username} rejected #{change_id}: {change['key']} {change['old']} -> {change['new']} "
+        f"(requested by {change['requested_by']}; rejection reason: {rejection_reason})",
+        actor=session.username,
+    )
+    return {"ok": True, "change": change}
 
 
 # --- zones -----------------------------------------------------------------
@@ -303,6 +440,7 @@ async def _run_job(job_id: str, raw_path: Path, zone_id: str):
     def do_work():
         for update in process_uploaded_video(raw_path, pipeline, output_path):
             builder.record_frame(update["analysis"], update["result"].alerts)
+            _log_blind_spot_transition(zone_id, update["result"].blind_spot_transition, update["frame_idx"])
             job["progress"] = (
                 round(100 * update["frame_idx"] / update["total_frames"], 1)
                 if update["total_frames"] else None
@@ -397,6 +535,7 @@ async def ws_live(websocket: WebSocket, zone_id: str):
             result, analysis = pipeline.process_frame(frame, draw=True, show_blind_spots=bool(msg.get("show_blind_spots")))
             ok, buf = cv2.imencode(".jpg", result.annotated_frame)
             annotated_b64 = base64.b64encode(buf.tobytes()).decode("ascii") if ok else None
+            _log_blind_spot_transition(zone_id, result.blind_spot_transition, result.frame_index)
 
             await websocket.send_json({
                 "frame_index": result.frame_index,
@@ -405,6 +544,7 @@ async def ws_live(websocket: WebSocket, zone_id: str):
                 "person_count": result.person_count,
                 "per_person": result.per_person,
                 "alerts": result.alerts,
+                "blind_spot_transition": result.blind_spot_transition,
                 "annotated_frame": f"data:image/jpeg;base64,{annotated_b64}" if annotated_b64 else None,
             })
     except WebSocketDisconnect:

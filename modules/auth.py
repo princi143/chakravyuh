@@ -67,8 +67,14 @@ def _default_users() -> dict:
     a substitute for real identity/access management.
     """
     return {
-        "officer1": {"password_hash": _hash_password("officer123"), "role": "officer", "display_name": "Officer on Duty"},
-        "commander": {"password_hash": _hash_password("commander123"), "role": "commander", "display_name": "Sector Commander"},
+        "officer1": {
+            "password_hash": _hash_password("officer123"), "role": "officer",
+            "display_name": "Officer on Duty", "must_change_password": True,
+        },
+        "commander": {
+            "password_hash": _hash_password("commander123"), "role": "commander",
+            "display_name": "Sector Commander", "must_change_password": True,
+        },
     }
 
 
@@ -96,6 +102,7 @@ class Session:
     username: str
     role: str
     display_name: str
+    must_change_password: bool = False
     created_at: float = field(default_factory=time.time)
 
 
@@ -109,7 +116,10 @@ class AuthManager:
         if not user or not _verify_password(password, user["password_hash"]):
             return None
         token = secrets.token_urlsafe(32)
-        session = Session(token=token, username=username, role=user["role"], display_name=user["display_name"])
+        session = Session(
+            token=token, username=username, role=user["role"], display_name=user["display_name"],
+            must_change_password=bool(user.get("must_change_password", False)),
+        )
         self.sessions[token] = session
         return session
 
@@ -121,12 +131,30 @@ class AuthManager:
     def logout(self, token: str) -> None:
         self.sessions.pop(token, None)
 
-    def change_password(self, username: str, new_password: str) -> bool:
-        if username not in self.users:
-            return False
-        self.users[username]["password_hash"] = _hash_password(new_password)
+    def change_password(self, username: str, old_password: str, new_password: str) -> tuple[bool, str]:
+        """
+        Requires the CURRENT password to be verified first -- a session cookie
+        alone is not enough to change the password, since a hijacked session
+        shouldn't be able to lock the real user out. Returns (ok, error_message).
+        """
+        user = self.users.get(username)
+        if not user:
+            return False, "unknown user"
+        if not _verify_password(old_password, user["password_hash"]):
+            return False, "current password is incorrect"
+        if len(new_password) < 8:
+            return False, "new password must be at least 8 characters"
+        if new_password == old_password:
+            return False, "new password must differ from the current one"
+        user["password_hash"] = _hash_password(new_password)
+        user["must_change_password"] = False
         save_users(self.users)
-        return True
+        # Any existing sessions for this user were issued under the old
+        # password; force re-login everywhere rather than leaving a stale
+        # session whose must_change_password flag no longer matches reality.
+        for tok in [t for t, s in self.sessions.items() if s.username == username]:
+            self.sessions.pop(tok, None)
+        return True, ""
 
 
 # --- software/config tamper integrity check -------------------------------

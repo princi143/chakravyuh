@@ -66,6 +66,27 @@ THREAT_MEDIUM_SCORE = 3
 THREAT_HIGH_SCORE = 6
 ALERT_REVIEW_CRITERIA_FRAMES = 20   # consecutive frames of confirmed movement -> HIGH eligible
 
+# --- Software-change governance ---
+# Toggled via the pending-change approval workflow in app.py, never directly
+# by a live /api/config PUT -- see HIGH_IMPACT_CONFIG_KEYS below. Read by
+# IntegrityMonitor's background loop: when False, tamper checks are skipped,
+# so disabling this is itself exactly the kind of change that should require
+# a commander's sign-off, not take effect the instant someone requests it.
+INTEGRITY_MONITORING_ENABLED = True
+
+# Config keys that, when changed via PUT /api/config, are queued as a pending
+# request requiring commander approval instead of applying immediately.
+# Everything else in /api/config still applies immediately but is logged
+# (see app.py's update_config) -- the distinction is "tunable knob" vs.
+# "changes what the system is allowed to watch for at all".
+HIGH_IMPACT_CONFIG_KEYS = {"INTEGRITY_MONITORING_ENABLED"}
+
+# --- Blind-spot coverage alerting ---
+# Fraction of the grid (0.0-1.0) that must be LOW-reliability before a
+# coverage-degraded event is raised to the security log. See
+# BlindSpotAnalyzer.check_coverage_alert() for the hysteresis behavior.
+BLIND_SPOT_ALERT_THRESHOLD = 0.25
+
 # --- Gesture recognition ---
 GESTURE_DEBOUNCE_SECONDS = 1.5
 GESTURE_MIN_DETECTION_CONFIDENCE = 0.6

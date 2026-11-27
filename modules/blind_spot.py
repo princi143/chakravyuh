@@ -28,6 +28,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import Enum
+from typing import Optional
 
 import cv2
 import numpy as np
@@ -68,6 +69,7 @@ class BlindSpotAnalyzer:
         }
         self._frame_count = 0
         self._global_conf_ema: float = 0.0
+        self._degraded = False  # for check_coverage_alert()'s hysteresis
 
     def _cell_for_point(self, x: float, y: float, w: int, h: int) -> tuple[int, int]:
         col = min(self.cols - 1, max(0, int(x / w * self.cols)))
@@ -165,6 +167,26 @@ class BlindSpotAnalyzer:
             "low_reliability_fraction": round(low / total, 3) if total else 0.0,
             "frames_observed": self._frame_count,
         }
+
+    def check_coverage_alert(self, threshold: float, recovery_threshold: Optional[float] = None) -> Optional[dict]:
+        """
+        Call once per frame AFTER update(). Returns a transition event (not a
+        steady-state status -- callers should log/alert only on the returned
+        dict, not on every frame) when the fraction of LOW-reliability cells
+        crosses into or out of "degraded". Uses hysteresis (a lower recovery
+        threshold than the alert threshold, 70% of it by default) so a
+        fraction sitting right at the boundary doesn't flap an alert/recovery
+        event every single frame. Returns None when there's no state change.
+        """
+        recovery_threshold = threshold * 0.7 if recovery_threshold is None else recovery_threshold
+        fraction = self.summary()["low_reliability_fraction"]
+        if not self._degraded and fraction >= threshold:
+            self._degraded = True
+            return {"transition": "degraded", "low_reliability_fraction": fraction, "threshold": threshold}
+        if self._degraded and fraction <= recovery_threshold:
+            self._degraded = False
+            return {"transition": "recovered", "low_reliability_fraction": fraction, "threshold": recovery_threshold}
+        return None
 
     def draw_overlay(self, frame: np.ndarray, alpha: float = 0.28) -> np.ndarray:
         h, w = frame.shape[:2]

@@ -39,6 +39,7 @@ class PipelineResult:
     per_person: list[dict]
     alerts: list[dict]
     annotated_frame: Optional[np.ndarray] = None
+    blind_spot_transition: Optional[dict] = None
 
 
 class ZonePipeline:
@@ -72,6 +73,7 @@ class ZonePipeline:
         analysis = self.movement_analyzer.analyze_frame(frame, detections, self.detector)
         alerts = self.threat_engine.evaluate(analysis, self.zone_id)
         self.blind_spot_analyzer.update(frame, detections)
+        blind_spot_transition = self.blind_spot_analyzer.check_coverage_alert(config.BLIND_SPOT_ALERT_THRESHOLD)
 
         annotated = frame
         if draw:
@@ -109,6 +111,7 @@ class ZonePipeline:
                 "reason": a.reason, "score": a.score, "state": a.state.value,
             } for a in alerts],
             annotated_frame=annotated,
+            blind_spot_transition=blind_spot_transition,
         ), analysis
 
 

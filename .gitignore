@@ -1,6 +1,11 @@
 __pycache__/
 *.pyc
 footage/degraded/
+footage/uploads/
+# raw video files uploaded via /api/upload get saved into footage/ with a
+# job-id filename (hex, no extension-independent naming) -- ignore those but
+# keep the checked-in test/demo clips.
+footage/[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]*.mp4
 processed/*.mp4
 reports/*.csv
 models/*.pt
