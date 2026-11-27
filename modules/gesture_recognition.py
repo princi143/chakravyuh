@@ -20,7 +20,7 @@ Two different consumers of a recognized gesture:
      see GESTURE_MIN_DETECTION_CONFIDENCE / debounce / hold-time below for
      how that's kept in check.
 
-Gesture vocabulary (12 static poses + 4 motion gestures = 16 total):
+Gesture vocabulary (12 static poses + 4 motion gestures + 1 two-hand signal = 17 total):
   Static poses (single-frame hand shape):
     - OPEN_PALM          five fingers + thumb extended, facing camera
                            -> UI: acknowledge alert
@@ -54,6 +54,16 @@ Gesture vocabulary (12 static poses + 4 motion gestures = 16 total):
                                   static sign is practical)
                                    -> DANGER
 
+  Two-hand signal (requires both hands visible in frame):
+    - BOTH_HANDS_RAISED          both hands open-palm, both wrists above
+                                  GESTURE_BOTH_HANDS_RAISED_Y_MAX of the frame,
+                                  sustained >= GESTURE_BOTH_HANDS_HOLD_FRAMES
+                                  (the real-world "hands up / need help"
+                                  signal used in hiking, diving and
+                                  aviation distress signaling when no other
+                                  equipment is available)
+                                   -> DANGER (assistance request)
+
 IMPORTANT / honesty note (unchanged from the original build):
 The pip-installed `mediapipe` on this host (0.10.32, the newest build
 available for Python 3.13) has DROPPED the old `mediapipe.solutions.hands`
@@ -76,6 +86,16 @@ your laptop, which has normal internet access. Run
 and a live self-test with your own hand -- in particular, re-check the
 OK_SIGN pinch-distance threshold and the FIST_HELD hold-duration against
 your own camera's frame rate before relying on either for the demo.
+
+BOTH_HANDS_RAISED is additionally untested in one specific way the others
+aren't: it needs TWO hands in frame simultaneously, which requires both the
+`num_hands=2` landmarker option (changed from 1) and a wider/farther camera
+framing than a single-hand demo uses. It also relies on a plain wrist-height
+heuristic (GESTURE_BOTH_HANDS_RAISED_Y_MAX), not real shoulder-relative pose
+estimation, so re-check that threshold against your own camera's framing
+before the demo -- a hand raised from a crouch, or a very close-up webcam
+shot, may not cross the configured line even when a person would clearly
+read it as "hands up."
 """
 from __future__ import annotations
 
@@ -119,13 +139,14 @@ class Gesture(str, Enum):
     SWIPE_UP = "swipe_up"
     SWIPE_DOWN = "swipe_down"
     DISTRESS_WAVE = "distress_wave"
+    BOTH_HANDS_RAISED = "both_hands_raised"
     AMBIGUOUS = "ambiguous"
     NONE = "none"
 
 
 # Gestures that mean "danger/distress" and are wired to raise a real alert
 # (see app.py's /ws/gestures handler), never just a UI action.
-DANGER_GESTURES = {Gesture.FIST_HELD, Gesture.DISTRESS_WAVE}
+DANGER_GESTURES = {Gesture.FIST_HELD, Gesture.DISTRESS_WAVE, Gesture.BOTH_HANDS_RAISED}
 
 
 def is_danger_signal(gesture: Gesture) -> bool:
@@ -221,6 +242,29 @@ def _classify_static_pose(landmarks) -> tuple[Gesture, float]:
     return Gesture.NONE, 0.0
 
 
+def _is_open_palm_raised(landmarks, y_max: float) -> bool:
+    """True if this single hand is an open palm AND its wrist sits above
+    (numerically less than) y_max of the frame height. Used per-hand by the
+    two-hand BOTH_HANDS_RAISED check below -- a reused building block of
+    _classify_static_pose's OPEN_PALM rule, not a new classifier."""
+    gesture, _ = _classify_static_pose(landmarks)
+    if gesture != Gesture.OPEN_PALM:
+        return False
+    wrist = _xy(landmarks, WRIST)
+    return wrist[1] < y_max
+
+
+def _both_hands_raised(all_landmarks: list, y_max: float) -> bool:
+    """Pure per-frame check: are (at least) the first two detected hands both
+    open-palm and both raised above y_max? No temporal/hold-frame state here
+    -- that streak+debounce logic lives in GestureRecognizer.process(), which
+    needs a real MediaPipe landmarker and so isn't unit-testable in this
+    sandbox (see the module docstring); this pure function is."""
+    if len(all_landmarks) < 2:
+        return False
+    return all(_is_open_palm_raised(lm, y_max) for lm in all_landmarks[:2])
+
+
 @dataclass
 class GestureEvent:
     gesture: Gesture
@@ -249,7 +293,7 @@ class GestureRecognizer:
         options = HandLandmarkerOptions(
             base_options=BaseOptions(model_asset_path=str(model_path)),
             running_mode=RunningMode.IMAGE,
-            num_hands=1,
+            num_hands=2,
             min_hand_detection_confidence=config.GESTURE_MIN_DETECTION_CONFIDENCE,
             min_tracking_confidence=config.GESTURE_MIN_TRACKING_CONFIDENCE,
         )
@@ -258,6 +302,7 @@ class GestureRecognizer:
         self._wrist_history: deque[tuple[float, float, float]] = deque(maxlen=20)  # (x, y, t)
         self._last_fired: dict[Gesture, float] = {}
         self._fist_streak = 0
+        self._both_raised_streak = 0
 
     def close(self):
         self.landmarker.close()
@@ -321,9 +366,33 @@ class GestureRecognizer:
         if not result.hand_landmarks:
             self._wrist_history.clear()
             self._fist_streak = 0
+            self._both_raised_streak = 0
             return None, []
 
-        landmarks = result.hand_landmarks[0]  # list of NormalizedLandmark, .x/.y/.z
+        all_landmarks = result.hand_landmarks  # list of per-hand landmark lists
+
+        # Two-hand check takes priority over single-hand poses when both hands
+        # are visible: a person signaling "hands up" has both hands in frame,
+        # which single-hand logic below would otherwise just read as hand[0]'s
+        # OPEN_PALM (a low-stakes UI action), silently losing the real signal.
+        if len(all_landmarks) >= 2:
+            both_raised = _both_hands_raised(all_landmarks, config.GESTURE_BOTH_HANDS_RAISED_Y_MAX)
+            if both_raised:
+                self._both_raised_streak += 1
+            else:
+                self._both_raised_streak = 0
+            if self._both_raised_streak >= config.GESTURE_BOTH_HANDS_HOLD_FRAMES:
+                if not self._debounced(Gesture.BOTH_HANDS_RAISED):
+                    return None, all_landmarks
+                return (
+                    GestureEvent(gesture=Gesture.BOTH_HANDS_RAISED, confidence=0.85,
+                                 timestamp=time.time(), is_danger=True),
+                    all_landmarks,
+                )
+        else:
+            self._both_raised_streak = 0
+
+        landmarks = all_landmarks[0]  # primary hand for all single-hand gestures below
 
         wrist = landmarks[WRIST]
         self._wrist_history.append((wrist.x, wrist.y, time.time()))

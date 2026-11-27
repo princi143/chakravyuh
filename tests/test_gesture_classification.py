@@ -11,7 +11,8 @@ these regions for an actual hand -- that still needs the laptop self-test
 import sys
 sys.path.insert(0, ".")
 
-from modules.gesture_recognition import _classify_static_pose, Gesture
+from modules.gesture_recognition import _classify_static_pose, _both_hands_raised, Gesture
+import config
 
 
 class L:
@@ -75,6 +76,15 @@ def make_hand(finger_states, thumb_extended=True, thumb_up=True, pinch=False):
 
 ALL_CURLED = {"index": False, "middle": False, "ring": False, "pinky": False}
 ALL_EXTENDED = {"index": True, "middle": True, "ring": True, "pinky": True}
+
+
+def shift_hand_y(landmarks, dy):
+    """Shifts every landmark's y by dy, preserving the hand's shape (and
+    therefore its pose classification, which only compares relative y
+    positions) while moving the whole hand up (dy<0) or down (dy>0) in the
+    frame -- used to simulate a hand raised above vs. resting below the
+    BOTH_HANDS_RAISED height threshold."""
+    return [L(p.x, p.y + dy, p.z) if p is not None else None for p in landmarks]
 
 
 def check(name, landmarks, expected):
@@ -141,7 +151,33 @@ def main():
     passed = sum(results)
     total = len(results)
     print(f"\n{passed}/{total} synthetic pose tests passed")
-    if passed != total:
+
+    # --- two-hand BOTH_HANDS_RAISED pure per-frame check ---
+    y_max = config.GESTURE_BOTH_HANDS_RAISED_Y_MAX
+    raised_hand = shift_hand_y(make_hand(ALL_EXTENDED, thumb_extended=True), dy=-(0.9 - y_max) - 0.1)
+    resting_hand = make_hand(ALL_EXTENDED, thumb_extended=True)  # wrist y=0.9, well below y_max
+    fist_hand = shift_hand_y(make_hand(ALL_CURLED, thumb_extended=False), dy=-(0.9 - y_max) - 0.1)
+
+    two_hand_results = []
+
+    def check_two_hand(name, all_landmarks, expected):
+        got = _both_hands_raised(all_landmarks, y_max)
+        status = "PASS" if got == expected else "FAIL"
+        print(f"[{status}] {name}: expected={expected} got={got}")
+        two_hand_results.append(got == expected)
+
+    check_two_hand("both hands raised + open", [raised_hand, raised_hand], True)
+    check_two_hand("only one hand (second hand missing)", [raised_hand], False)
+    check_two_hand("both hands present but resting (not raised)", [resting_hand, resting_hand], False)
+    check_two_hand("one raised, one resting -- should NOT trigger", [raised_hand, resting_hand], False)
+    check_two_hand("both hands raised but closed fists (not open palm) -- should NOT trigger",
+                   [fist_hand, fist_hand], False)
+
+    two_hand_passed = sum(two_hand_results)
+    two_hand_total = len(two_hand_results)
+    print(f"{two_hand_passed}/{two_hand_total} two-hand BOTH_HANDS_RAISED checks passed")
+
+    if passed != total or two_hand_passed != two_hand_total:
         sys.exit(1)
 
 

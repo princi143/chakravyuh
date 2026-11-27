@@ -598,8 +598,8 @@ async def ws_gestures(websocket: WebSocket):
                     "is_danger": event.is_danger,
                 }
                 if event.is_danger:
-                    # Danger hand-signals (held fist / distress wave) are
-                    # NEVER just a UI action -- raise a real HIGH alert in
+                    # Danger hand-signals (held fist / distress wave / both
+                    # hands raised) are NEVER just a UI action -- raise a real HIGH alert in
                     # whichever zone is currently active, the same way a
                     # detection-driven alert would surface to the officer
                     # console and the alerts feed. Falls back to the zone

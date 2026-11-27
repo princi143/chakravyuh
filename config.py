@@ -103,6 +103,18 @@ GESTURE_MOTION_WINDOW_S = 1.2
 # count as a deliberate "attract attention" distress wave rather than a
 # single swipe (which has 0-1 reversals).
 GESTURE_DISTRESS_WAVE_REVERSALS = 3
+# Both-hands-raised ("request assistance") signal: both wrists must sit above
+# (numerically less than, since image y grows downward) this normalized
+# y-fraction of the frame to count as "raised". This is a wrist-height
+# heuristic, NOT true shoulder-relative pose estimation (no pose model is run
+# here) -- a hand raised from a crouch or an unusual camera angle may not
+# cross this line. Tune against a real camera before relying on it.
+GESTURE_BOTH_HANDS_RAISED_Y_MAX = 0.45
+# Consecutive frames both hands must stay raised before it escalates to the
+# assistance-request danger signal (same stability-over-single-frame pattern
+# as GESTURE_DANGER_HOLD_FRAMES, so one stray frame of both-open-palms
+# in-transit can't trigger it).
+GESTURE_BOTH_HANDS_HOLD_FRAMES = 10
 
 # --- Zones ---
 DEFAULT_ZONES = ["Zone Alpha", "Zone Bravo", "Zone Charlie"]
