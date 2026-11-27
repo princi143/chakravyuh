@@ -3,10 +3,14 @@
 A real (not simulated) backend: YOLOv8n person detection, ByteTrack persistent
 tracking, frame-diff + optical-flow background-motion analysis, an explainable
 threat-alert engine, Blind-Spot Intelligence (per-region coverage-confidence
-mapping), officer/commander auth with software-tamper escalation, a 16-gesture
-defense hand-signal vocabulary, multi-zone management, verified offline
-operation, and measured environmental-robustness results — served via FastAPI
-with a built-in web UI (graphite / ivory / copper / olive / steel theme).
+mapping, with automatic threshold-crossing security-log alerts), officer/
+commander auth with forced first-login password change and software-tamper
+escalation, a two-tier config-change approval workflow (commander sign-off for
+high-impact settings), a 17-gesture defense hand-signal vocabulary (including
+a two-hand "request assistance" signal), multi-zone management, verified
+offline operation, and measured environmental-robustness results — served via
+FastAPI with a built-in web UI (graphite / ivory / copper / olive / steel
+theme).
 
 ## What this is, honestly
 
@@ -54,12 +58,27 @@ assumed.
 | `commander` | `commander123` | commander — everything an officer sees, plus the Security Log (tamper/config-change alerts) |
 
 **Change these before any real use** — they're seeded defaults in
-`modules/auth.py`. If anyone edits `config.py`, `app.py`, or
+`modules/auth.py`, and both accounts are flagged `must_change_password=True`
+by default: the UI forces a password-change screen (a real server-side gate,
+not decorative — see `checkAuth()`/`#changePwScreen` in `static/index.html`
+and `POST /api/auth/change-password` in `app.py`) before either account can
+reach the dashboard on first login. Changing it invalidates all of that
+user's existing sessions. Failed login attempts are logged to the commander's
+Security Log. If anyone edits `config.py`, `app.py`, or
 `modules/threat_assessment.py` on disk while the server is running, a
 background integrity check (SHA-256 hash comparison, runs every few seconds)
 detects it and raises a security-log entry visible to the commander role —
 this is the "alert goes to the higher authority if changes are made"
-requirement.
+requirement. The same escalation now also covers **config changes made
+through the UI/API**: tunable thresholds (YOLO confidence, alert score
+cutoffs) apply immediately with a required reason and a full audit entry, but
+settings marked high-impact (currently: turning off integrity monitoring
+itself) are queued as a pending change that only a commander can approve or
+reject via `GET /api/config/pending` and
+`POST /api/config/pending/{id}/approve|reject` — tested end-to-end via curl
+(missing-reason rejection, immediate tunable apply, high-impact queuing,
+role-gated approve/reject, mandatory rejection reason, double-approval
+rejection).
 
 ## Feature-by-feature status
 
@@ -70,11 +89,15 @@ requirement.
 | Movement vs. background classification | **Tested** — synthetic foliage/static clips produced zero false person-alerts |
 | Threat alerts (LOW/MEDIUM/HIGH, explainable, not a calibrated probability) | **Tested and recalibrated** — see "The HIGH-alert bug" below |
 | **Blind-Spot Intelligence** (per-cell coverage-confidence grid) | **Tested** against a synthetic clip with a deliberately darkened/occluded region and a glare region — both correctly flagged LOW/MEDIUM with the right reasons; a clean well-lit video correctly shows all-HIGH (verified this wasn't a miscalibration — see "Blind-spot calibration check" below) |
+| **Blind-spot auto-alerting** (threshold-crossing → security log, with hysteresis) | **Tested** — synthetic hysteresis test (`tests/test_blind_spot_alert.py`, degraded+recovered fire exactly once each, no flapping) and end-to-end against a live server (`synthetic_blindspot.mp4` uploaded via `/api/upload`, confirmed a `blind_spot_coverage_degraded` entry with the correct zone/fraction/frame appears in `/api/security-log`) |
 | Officer/commander login + role-gated endpoints | **Tested** — session cookies, wrong-password rejection, commander-only Security Log |
+| **Forced first-login password change** | **Tested** via curl — wrong-old-password rejection, weak-password rejection, successful change, old password dead afterward, new password works, all other sessions for that user invalidated |
+| **Config-change approval workflow** (tunable vs. commander-approved high-impact) | **Tested** via curl — missing-reason rejection, immediate tunable apply with audit entry, high-impact change queued not applied, role-gated approve/reject, mandatory rejection reason, re-approval of an already-decided change rejected |
 | Software/config tamper detection → commander alert | **Tested** — modified `config.py` on disk while server running, confirmed detection + security-log entry within one check cycle |
 | **Offline operation** | **Tested** — full server (auth, upload, detection, tracking, alerts, report generation) run end-to-end with network access forcibly blocked; Ultralytics' default telemetry/sync explicitly disabled so no outbound attempt is made at all, not just failed fast |
 | **Environmental robustness** (rain/fog/low-light/shadow/noise) | **Measured, not claimed** — see "Environmental robustness results" below |
-| Gesture recognition (16 poses/motions, incl. 2 danger signals) | **Classification logic unit-tested only** (synthetic landmarks) — needs real webcam verification, see above |
+| **Precision/recall/F1 ground-truth framework** | **Scaffold built and smoke-tested**; a tiny 2-frame hand-labeled demo runs end-to-end (see "Precision/recall" below) — real project-wide numbers are pending a larger annotation pass, explicitly not claimed here |
+| Gesture recognition (17 poses/motions, incl. 3 danger/assistance signals) | **Classification logic unit-tested only** (synthetic landmarks, 15/15 pose + two-hand checks) — needs real webcam verification, see above |
 | Multi-zone isolation | **Tested** — two zones processed concurrently, independent correct reports |
 | Video upload end-to-end (API) | **Tested** — upload → background job → poll → CSV + annotated MP4 |
 | Report CSV / annotated video export | **Tested** |
@@ -99,6 +122,24 @@ the right reason, then re-ran on degraded footage (see next section) where
 real occlusion/glare regions were also correctly flagged. The all-HIGH
 result on the clean benchmark video was genuine — that scene has no actual
 blind spots — not a calibration miss.
+
+**Automatic threshold alerting:** `BlindSpotAnalyzer.check_coverage_alert()`
+tracks the fraction of LOW-reliability cells and raises a one-time
+`blind_spot_coverage_degraded` security-log event when it crosses
+`BLIND_SPOT_ALERT_THRESHOLD` (0.25 by default), with a matching
+`blind_spot_coverage_recovered` event when it clears back below a lower
+recovery threshold (hysteresis — 70% of the alert threshold — so a fraction
+sitting right at the line doesn't flap an alert every frame). This fires from
+both the live-webcam path and the upload-processing path. Tested two ways:
+a synthetic unit test (`tests/test_blind_spot_alert.py`) that drives the
+heuristic through a controlled dark→bright→dark cycle and confirms exactly
+one `degraded` and one `recovered` event fire with no flapping in between;
+and a full end-to-end run (`footage/synthetic_blindspot.mp4` uploaded through
+the real `/api/upload` → background job → `/api/security-log`), which
+confirmed a `degraded` event with the correct zone, fraction, and frame
+number — that clip never recovers within its runtime, so the `recovered`
+path there is unverified against real footage, only against the synthetic
+unit test above.
 
 ## Environmental robustness results
 
@@ -137,6 +178,40 @@ gating alert escalation on sustained presence (now that
 reduce fragmentation-driven false alarms; that would be worth measuring
 before and after if there's time.
 
+## Precision / recall / F1 (ground-truth framework)
+
+The robustness numbers above are a false-alarm-rate *proxy* — they compare
+degraded footage against itself, which never needed real ground truth. They
+are **not** precision/recall against what was actually in the frame. Per the
+instruction to never invent an accuracy percentage, here's what actually
+exists for that:
+
+- `tests/ground_truth_annotation.py` samples a video at a configurable
+  stride, saves the sampled frames as images, and writes a JSON template
+  (`person_count`/`boxes` per frame, schema documented in the file) for a
+  human to fill in.
+- `tests/score_against_ground_truth.py` runs the real `HumanDetector` against
+  the same video and scores its output against the filled-in annotations via
+  greedy IoU matching (falls back to a coarser count-only comparison for
+  frames annotated with just a person count, and refuses to print any
+  precision/recall/F1 figure at all for a file with zero labeled frames,
+  rather than silently reporting nothing or a zero). Its matching logic has
+  its own synthetic self-test (`--self-test`), independent of real footage.
+- **`tests/ground_truth/vtest_demo/`** is a tiny worked example: 2 frames of
+  `footage/vtest.avi` hand-labeled (by visual inspection of the saved frame
+  images, not generated) with 4 and 5 person boxes respectively. Running the
+  scorer against it gives a **real, measured** — but extremely small-sample —
+  result: **precision 0.857, recall 0.667, F1 0.750** (TP=6, FP=1, FN=3 across
+  those 2 frames, 9 ground-truth boxes total). This is a demonstration that
+  the pipeline works end-to-end with genuine labeled data, **not** a
+  validated accuracy claim for the project — 2 frames is nowhere near enough
+  to generalize from, and it only covers one video's lighting/scene.
+
+**Bottom line: trustworthy precision/recall/F1 numbers for this project are
+pending a real annotation pass** (tens to low-hundreds of labeled frames
+across multiple videos/conditions) — this framework makes that possible to
+do quickly, it doesn't replace actually doing it.
+
 ## Offline operation
 
 Verified by running the full server — login, upload, detection, tracking,
@@ -166,28 +241,43 @@ on the same 300 frames: HIGH-level alerts dropped from the un-gated rate to
 153 alerts (requiring sustained tracks), while MEDIUM stayed high as
 expected for routine detections.
 
-## Gesture recognition — 16-gesture defense hand-signal set
+## Gesture recognition — 17-gesture defense hand-signal set
 
 Real field units already use standardized silent hand signals when radio
-isn't an option; this maps a subset of that vocabulary to a single camera
-view of one hand (MediaPipe HandLandmarker, 21 landmarks):
+isn't an option; this maps a subset of that vocabulary to a camera view of
+one or two hands (MediaPipe HandLandmarker, `num_hands=2`, 21 landmarks per
+hand):
 
-**Static poses:** open palm, closed fist, thumbs up/down, index point, peace
-sign, three fingers, four fingers, OK sign (pinch), call sign ("shaka").
-**Motion:** swipe left/right/up/down.
-**Danger signals** (wired to raise a real HIGH alert via
+**Static poses (one hand):** open palm, closed fist, thumbs up/down, index
+point, peace sign, three fingers, four fingers, OK sign (pinch), call sign
+("shaka").
+**Motion (one hand):** swipe left/right/up/down.
+**Danger/assistance signals** (wired to raise a real HIGH alert via
 `ThreatEngine.raise_manual_alert()`, never just a silent UI action):
 - **Fist held** ≥ ~1s (`GESTURE_DANGER_HOLD_FRAMES`) — matches the real
   military "danger/enemy in sight" signal (a held, raised fist).
 - **Distress wave** — rapid side-to-side hand motion with ≥3 direction
   reversals in under 1.2s, the real "attract attention" distress motion.
+- **Both hands raised** (needs both hands visible, both open-palm, both above
+  a configurable wrist-height line, held ≥10 frames,
+  `GESTURE_BOTH_HANDS_RAISED_Y_MAX`/`GESTURE_BOTH_HANDS_HOLD_FRAMES`) — the
+  real "hands up / need help" signal used in hiking/diving/aviation distress
+  signaling.
 
-All 10 static poses, the fist-hold escalation, and all 4 motion gestures +
-the distress-wave reversal-counter are unit-tested with synthetic landmark
-data (`tests/test_gesture_classification.py`) — 10/10 static-pose tests and
-all motion tests pass. **None of this has been tested against a real hand**;
-in particular, re-check the OK-sign pinch-distance threshold and the
-fist-hold frame count against your laptop's actual camera and frame rate.
+All 10 static poses, the fist-hold escalation, all 4 motion gestures, the
+distress-wave reversal-counter, and the pure per-frame both-hands-raised
+check are unit-tested with synthetic landmark data
+(`tests/test_gesture_classification.py`) — 15/15 tests pass (10 static poses
++ 5 two-hand cases). The both-hands-raised hold/debounce state machine was
+additionally exercised with an inline harness that drives it directly
+(bypassing the real MediaPipe model, which can't download here) and confirmed
+it fires exactly once after the hold threshold, resets when hands drop, and
+the debounce window suppresses an immediate re-fire. **None of this has been
+tested against a real hand**; in particular, re-check the OK-sign
+pinch-distance threshold, the fist-hold frame count, and the both-hands-raised
+height threshold against your laptop's actual camera, framing, and frame
+rate — two-hand framing in particular needs a wider/farther shot than a
+single-hand demo uses.
 
 ## Known limitations / bugs found and fixed while testing
 
@@ -207,6 +297,18 @@ fist-hold frame count against your laptop's actual camera and frame rate.
   `mediapipe.tasks.python.vision.HandLandmarker` API.
 - `ALERT_REVIEW_CRITERIA_FRAMES` was declared but dead code — see "The
   HIGH-alert bug" above.
+- Precision/recall/F1 against real ground truth is a scaffold + a 2-frame
+  demo only, not a validated project-wide number — see "Precision / recall /
+  F1" above. Don't quote the demo's 0.857/0.667/0.750 as this project's
+  accuracy; it's a worked example of the framework, not a result.
+- The blind-spot auto-alert's `recovered` transition is verified by a
+  synthetic unit test, not against real footage (the one real clip used for
+  end-to-end testing never recovers within its runtime) — see "Blind-Spot
+  Intelligence" above.
+- Both seeded accounts (`officer1`, `commander`) require a password change on
+  first login (`must_change_password`); this is intentional, not a bug, but
+  means a fresh checkout needs that one extra step before the dashboard is
+  reachable — see "Login" above.
 
 ## Honest scope note
 
@@ -234,9 +336,9 @@ CHAKRAVYUH/
         object_tracking.py       # IoU bookkeeping for stillness detection
         movement_analysis.py     # human vs background movement classification
         threat_assessment.py     # explainable alert engine + manual (gesture) alerts
-        blind_spot.py            # coverage-confidence grid
-        gesture_recognition.py   # 16-gesture defense hand-signal recognizer
-        auth.py                  # login, sessions, software-integrity monitoring
+        blind_spot.py            # coverage-confidence grid + threshold auto-alerting
+        gesture_recognition.py   # 17-gesture defense hand-signal recognizer (incl. 2-hand)
+        auth.py                  # login, sessions, password change, software-integrity monitoring
         zone_manager.py          # multi-zone bookkeeping
         report_generator.py      # CSV / run reports
         video_input.py           # shared pipeline (upload + live)
@@ -244,7 +346,11 @@ CHAKRAVYUH/
         gen_degraded_clips.py          # synthetic rain/fog/low-light/shadow/noise generator
         robustness_harness.py          # alert-rate comparison, clean vs degraded
         track_stability_check.py       # track-ID fragmentation comparison
-        test_gesture_classification.py # synthetic-landmark unit tests for all 16 gestures
+        test_gesture_classification.py # synthetic-landmark unit tests for all 17 gestures
+        test_blind_spot_alert.py       # synthetic hysteresis test for coverage auto-alerting
+        ground_truth_annotation.py     # samples frames + writes a precision/recall annotation template
+        score_against_ground_truth.py  # scores HumanDetector against labeled ground truth (IoU matching)
+        ground_truth/vtest_demo/       # tiny 2-frame worked example of the above
     footage/, processed/, reports/, models/
 ```
 

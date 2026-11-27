@@ -1,0 +1,166 @@
+{
+  "video": "footage/vtest.avi",
+  "every_n": 30,
+  "frames": {
+    "30": {
+      "person_count": 4,
+      "boxes": [
+        [
+          370,
+          178,
+          402,
+          225
+        ],
+        [
+          390,
+          178,
+          428,
+          288
+        ],
+        [
+          622,
+          248,
+          655,
+          352
+        ],
+        [
+          662,
+          248,
+          700,
+          348
+        ]
+      ]
+    },
+    "60": {
+      "person_count": 5,
+      "boxes": [
+        [
+          352,
+          172,
+          382,
+          230
+        ],
+        [
+          385,
+          170,
+          420,
+          245
+        ],
+        [
+          478,
+          210,
+          510,
+          300
+        ],
+        [
+          508,
+          210,
+          545,
+          300
+        ],
+        [
+          615,
+          232,
+          650,
+          345
+        ]
+      ]
+    },
+    "90": {
+      "person_count": null,
+      "boxes": []
+    },
+    "120": {
+      "person_count": null,
+      "boxes": []
+    },
+    "150": {
+      "person_count": null,
+      "boxes": []
+    },
+    "180": {
+      "person_count": null,
+      "boxes": []
+    },
+    "210": {
+      "person_count": null,
+      "boxes": []
+    },
+    "240": {
+      "person_count": null,
+      "boxes": []
+    },
+    "270": {
+      "person_count": null,
+      "boxes": []
+    },
+    "300": {
+      "person_count": null,
+      "boxes": []
+    },
+    "330": {
+      "person_count": null,
+      "boxes": []
+    },
+    "360": {
+      "person_count": null,
+      "boxes": []
+    },
+    "390": {
+      "person_count": null,
+      "boxes": []
+    },
+    "420": {
+      "person_count": null,
+      "boxes": []
+    },
+    "450": {
+      "person_count": null,
+      "boxes": []
+    },
+    "480": {
+      "person_count": null,
+      "boxes": []
+    },
+    "510": {
+      "person_count": null,
+      "boxes": []
+    },
+    "540": {
+      "person_count": null,
+      "boxes": []
+    },
+    "570": {
+      "person_count": null,
+      "boxes": []
+    },
+    "600": {
+      "person_count": null,
+      "boxes": []
+    },
+    "630": {
+      "person_count": null,
+      "boxes": []
+    },
+    "660": {
+      "person_count": null,
+      "boxes": []
+    },
+    "690": {
+      "person_count": null,
+      "boxes": []
+    },
+    "720": {
+      "person_count": null,
+      "boxes": []
+    },
+    "750": {
+      "person_count": null,
+      "boxes": []
+    },
+    "780": {
+      "person_count": null,
+      "boxes": []
+    }
+  }
+}

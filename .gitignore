@@ -12,3 +12,8 @@ models/*.pt
 models/*.task
 *.log
 venv/
+# ground-truth-annotation frame dumps are large and mostly throwaway once
+# labeled (the annotations.json is what matters) -- the small vtest_demo
+# set is kept intentionally as a worked example, everything else is not.
+tests/ground_truth/*/frames/
+!tests/ground_truth/vtest_demo/frames/
