@@ -1,0 +1,12 @@
+{
+  "officer1": {
+    "password_hash": "81b8b1fd68093c1bf01b69d8aac2a691$f1e9c08fa5c43d248d135768a42c95bac18c5c15bf1bf56ea87412b276c3204c",
+    "role": "officer",
+    "display_name": "Officer on Duty"
+  },
+  "commander": {
+    "password_hash": "d6fb340a3b2cd80c23ae126d127bc67a$7474289d9ed21d64f58f03cdecb02ca190549a430242b65a8f7cb05e18aba4e9",
+    "role": "commander",
+    "display_name": "Sector Commander"
+  }
+}

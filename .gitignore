@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+footage/degraded/
+processed/*.mp4
+reports/*.csv
+models/*.pt
+models/*.task
+*.log
+venv/

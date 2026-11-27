@@ -1,0 +1,46 @@
+{
+  "baseline_alert_frames": 300,
+  "n_frames": 300,
+  "results": {
+    "rain": {
+      "frames_compared": 300,
+      "total_alert_frames": 300,
+      "false_alarm_frames": 0,
+      "false_alarm_rate_pct": 0.0,
+      "detection_count_sum": 1812,
+      "detection_loss_pct_vs_baseline": 1.4145810663764968
+    },
+    "fog": {
+      "frames_compared": 300,
+      "total_alert_frames": 300,
+      "false_alarm_frames": 0,
+      "false_alarm_rate_pct": 0.0,
+      "detection_count_sum": 1820,
+      "detection_loss_pct_vs_baseline": 0.9793253536452662
+    },
+    "low_light": {
+      "frames_compared": 300,
+      "total_alert_frames": 300,
+      "false_alarm_frames": 0,
+      "false_alarm_rate_pct": 0.0,
+      "detection_count_sum": 1922,
+      "detection_loss_pct_vs_baseline": -4.570184983677916
+    },
+    "shadow": {
+      "frames_compared": 300,
+      "total_alert_frames": 300,
+      "false_alarm_frames": 0,
+      "false_alarm_rate_pct": 0.0,
+      "detection_count_sum": 1842,
+      "detection_loss_pct_vs_baseline": -0.21762785636560977
+    },
+    "noise": {
+      "frames_compared": 300,
+      "total_alert_frames": 300,
+      "false_alarm_frames": 0,
+      "false_alarm_rate_pct": 0.0,
+      "detection_count_sum": 1825,
+      "detection_loss_pct_vs_baseline": 0.7072905331882429
+    }
+  }
+}
