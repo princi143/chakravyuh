@@ -5,10 +5,11 @@
 <title>CHAKRAVYUH — Command Center</title>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <style>
+  /* Palette: graphite / ivory / copper / olive / steel -- the project's
+     established brand theme (kept intentionally; this redesign refines
+     execution and interactivity within it rather than swapping to a
+     generic neon scheme). */
   :root {
-    /* Palette: graphite / ivory / copper / olive / steel -- the project's
-       established brand theme (kept intentionally; this redesign refines
-       execution within it rather than swapping to a generic neon scheme). */
     --graphite: #141312;
     --graphite-light: #1d1b18;
     --graphite-raised: #242220;
@@ -33,10 +34,6 @@
     --accent-bright: var(--copper-bright);
     --accent-steel: var(--steel);
 
-    /* Functional status colors -- distinct from the brand accents above so a
-       threat-level pill is never confused with ordinary UI chrome. Used
-       sparingly, per the brief's own "avoid excessive neon / glowing
-       borders" guidance. */
     --ok: #6f9e5c;
     --ok-deep: #39431f;
     --warn: #c99a3a;
@@ -52,11 +49,14 @@
     --shadow-elevated: 0 8px 24px rgba(0,0,0,0.35), 0 2px 6px rgba(0,0,0,0.3);
     --transition-fast: 120ms cubic-bezier(.4,0,.2,1);
     --transition-base: 220ms cubic-bezier(.4,0,.2,1);
+    --nav-w: 232px;
   }
   * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
   body {
     margin: 0; background:
-      radial-gradient(ellipse 1200px 600px at 50% -10%, rgba(193,121,63,0.06), transparent),
+      radial-gradient(ellipse 1200px 600px at 50% -10%, rgba(193,121,63,0.07), transparent),
+      radial-gradient(ellipse 900px 500px at 100% 100%, rgba(139,152,161,0.04), transparent),
       var(--bg);
     color: var(--text);
     font-family: "Segoe UI", -apple-system, system-ui, sans-serif; font-size: 14px;
@@ -67,45 +67,70 @@
   ::-webkit-scrollbar-track { background: transparent; }
   ::-webkit-scrollbar-thumb { background: var(--panel-border); border-radius: 6px; }
   ::-webkit-scrollbar-thumb:hover { background: var(--muted-dim); }
+  :focus-visible { outline: 2px solid var(--copper); outline-offset: 2px; }
 
   svg.icon { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; vertical-align: -3px; }
+  svg.icon.lg { width: 30px; height: 30px; }
 
   header {
     display: flex; align-items: center; justify-content: space-between;
     padding: 14px 24px; border-bottom: 1px solid var(--panel-border-soft);
     background: linear-gradient(180deg, rgba(0,0,0,0.12), transparent);
+    position: sticky; top: 0; z-index: 40; backdrop-filter: blur(6px);
+    flex-wrap: wrap; row-gap: 8px;
   }
   .brand { display: flex; align-items: center; gap: 10px; }
-  .brand svg { width: 22px; height: 22px; color: var(--accent-bright); }
+  .brand svg { width: 22px; height: 22px; color: var(--accent-bright); flex: none; }
   header h1 {
     font-size: 17px; letter-spacing: 3px; margin: 0; color: var(--accent);
     font-weight: 600; text-transform: uppercase;
   }
   header h1 small { display: block; font-size: 9px; letter-spacing: 2px; color: var(--muted-dim); font-weight: 400; text-transform: none; margin-top: 1px; }
-  header .status { color: var(--muted); font-size: 11.5px; display: flex; align-items: center; gap: 7px; letter-spacing: 0.3px; }
+  .header-right { display: flex; align-items: center; gap: 18px; }
+  header .status { color: var(--muted); font-size: 11.5px; display: flex; align-items: center; gap: 7px; letter-spacing: 0.3px; white-space: nowrap; }
+  header .status-detail { color: var(--muted-dim); }
+  header .clock { color: var(--muted-dim); font-size: 11px; letter-spacing: 0.5px; font-variant-numeric: tabular-nums; border-right: 1px solid var(--panel-border-soft); padding-right: 16px; white-space: nowrap; }
   .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted-dim); flex: none; }
   .dot.online { background: var(--ok); box-shadow: 0 0 0 2px var(--ok-deep); animation: pulse 2.4s ease-in-out infinite; }
   .dot.offline { background: var(--danger); box-shadow: 0 0 0 2px var(--danger-deep); }
-  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.45; } }
+  .dot.live { background: var(--danger-bright); box-shadow: 0 0 0 2px var(--danger-deep); animation: pulse 1s ease-in-out infinite; }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.4; } }
 
-  .layout { display: flex; min-height: calc(100vh - 56px); }
+  .icon-btn { background: none; border: 1px solid var(--panel-border-soft); color: var(--muted); border-radius: var(--radius-sm); width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: all var(--transition-fast); }
+  .icon-btn:hover { color: var(--text); border-color: var(--panel-border); background: var(--panel-raised); }
+
+  .layout { display: flex; min-height: calc(100vh - 57px); }
   nav {
-    width: 232px; border-right: 1px solid var(--panel-border-soft);
+    width: var(--nav-w); border-right: 1px solid var(--panel-border-soft);
     padding: 18px 12px; display: flex; flex-direction: column; gap: 2px;
+    transition: width var(--transition-base); flex: none; position: relative;
+    scroll-behavior: auto; /* keep the mobile horizontal tab-scroll instant,
+      regardless of the smooth page-scroll default below -- scroll-behavior
+      is inherited and an animated tab switch reads as laggy, not polished. */
   }
-  nav .nav-label { color: var(--muted-dim); font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; padding: 6px 12px 8px; }
+  nav.collapsed { width: 64px; padding: 18px 8px; }
+  nav .nav-label { color: var(--muted-dim); font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; padding: 6px 12px 8px; white-space: nowrap; overflow: hidden; }
+  nav.collapsed .nav-label { opacity: 0; height: 0; padding: 0; margin: 0; }
   nav button {
     display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
     padding: 9px 12px; background: none; border: none; border-radius: var(--radius-md);
     color: var(--muted); cursor: pointer; font-size: 13px; letter-spacing: 0.3px;
     transition: background var(--transition-fast), color var(--transition-fast);
+    position: relative; white-space: nowrap; overflow: hidden;
   }
+  nav.collapsed button { justify-content: center; padding: 10px; }
+  nav button .nav-text { transition: opacity var(--transition-fast); }
+  nav.collapsed button .nav-text { display: none; }
   nav button:hover { background: var(--panel-raised); color: var(--text); }
   nav button.active { color: var(--ivory); background: linear-gradient(90deg, var(--copper-deep), transparent); }
   nav button.active svg { color: var(--accent-bright); }
-  main { flex: 1; padding: 26px 30px; max-width: 1180px; }
+  nav button .nav-dot { position: absolute; right: 10px; width: 6px; height: 6px; border-radius: 50%; background: var(--danger-bright); animation: pulse 1.2s infinite; }
+  nav.collapsed button .nav-dot { right: 4px; top: 4px; }
+  .nav-collapse-toggle { margin-top: auto; align-self: flex-start; }
+
+  main { flex: 1; padding: 26px 30px; max-width: 1180px; min-width: 0; }
   section { animation: fadein var(--transition-base) ease both; }
-  @keyframes fadein { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes fadein { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
 
   .page-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 18px; flex-wrap: wrap; gap: 8px; }
   h2 { font-weight: 600; letter-spacing: 0.5px; color: var(--text); margin: 0; font-size: 18px; }
@@ -116,21 +141,24 @@
     background: linear-gradient(160deg, var(--panel-raised), var(--panel));
     border: 1px solid var(--panel-border-soft); border-radius: var(--radius-lg);
     padding: 16px 18px; box-shadow: var(--shadow-soft);
-    transition: border-color var(--transition-base), transform var(--transition-base);
+    transition: border-color var(--transition-base), transform var(--transition-base), box-shadow var(--transition-base);
   }
-  .card:hover { border-color: var(--panel-border); }
+  .card:hover { border-color: var(--panel-border); transform: translateY(-2px); box-shadow: var(--shadow-elevated); }
   .card .label { color: var(--muted); font-size: 10.5px; letter-spacing: 1.3px; text-transform: uppercase; display: flex; align-items: center; gap: 6px; }
   .card .label svg { color: var(--muted-dim); }
-  .card .big { font-size: 26px; color: var(--accent-bright); font-weight: 600; margin-top: 6px; letter-spacing: 0.3px; }
+  .card .big { font-size: 26px; color: var(--accent-bright); font-weight: 600; margin-top: 6px; letter-spacing: 0.3px; font-variant-numeric: tabular-nums; }
   .card .foot { font-size: 11px; color: var(--muted-dim); margin-top: 4px; }
 
   .panel {
     background: var(--panel); border: 1px solid var(--panel-border-soft);
     border-radius: var(--radius-lg); padding: 18px; margin-bottom: 18px;
   }
-  .panel-title { font-size: 11.5px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--muted); margin: 0 0 12px; display: flex; align-items: center; gap: 7px; }
+  .panel-title { font-size: 11.5px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--muted); margin: 0 0 12px; display: flex; align-items: center; gap: 7px; justify-content: space-between; }
+  .panel-title .t { display: flex; align-items: center; gap: 7px; }
+  .two-col { display: grid; grid-template-columns: 1.3fr 1fr; gap: 16px; align-items: start; }
+  @media (max-width: 980px) { .two-col { grid-template-columns: 1fr; } }
 
-  video, canvas.view { width: 100%; max-width: 560px; background: #000; border-radius: var(--radius-md); border: 1px solid var(--panel-border-soft); display: block; }
+  video, canvas.view { width: 100%; max-width: 560px; background: #000; border-radius: var(--radius-md); border: 1px solid var(--panel-border-soft); display: block; transition: border-color var(--transition-base), box-shadow var(--transition-base); }
 
   button.action {
     display: inline-flex; align-items: center; gap: 7px;
@@ -139,18 +167,27 @@
     letter-spacing: 0.4px; font-size: 12.5px; box-shadow: var(--shadow-soft);
     transition: filter var(--transition-fast), transform var(--transition-fast);
   }
-  button.action:hover { filter: brightness(1.08); }
-  button.action:active { transform: translateY(1px); }
+  button.action:hover:not(:disabled) { filter: brightness(1.08); transform: translateY(-1px); }
+  button.action:active:not(:disabled) { transform: translateY(1px); }
   button.action.secondary { background: var(--panel-raised); color: var(--accent-bright); border: 1px solid var(--panel-border); box-shadow: none; }
   button.action.danger { background: linear-gradient(160deg, var(--danger-bright), var(--danger)); color: #2a0f09; }
   button.action.ghost { background: transparent; color: var(--muted); border: 1px solid var(--panel-border); box-shadow: none; padding: 7px 12px; }
-  button.action:disabled { opacity: 0.45; cursor: not-allowed; filter: none; }
+  button.action:disabled { opacity: 0.4; cursor: not-allowed; filter: none; transform: none; }
 
-  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; min-width: 520px; }
   th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--panel-border-soft); }
   th { color: var(--muted-dim); font-weight: 600; text-transform: uppercase; font-size: 10px; letter-spacing: 1px; }
   tbody tr { transition: background var(--transition-fast); }
   tbody tr:hover { background: var(--panel-raised); }
+  tbody tr.row-enter { animation: rowIn 0.5s ease both; }
+  @keyframes rowIn { from { background: rgba(193,121,63,0.18); } to { background: transparent; } }
+
+  .empty-state { text-align: center; color: var(--muted-dim); padding: 34px 10px !important; border-bottom: none !important; }
+  .empty-state svg { display: block; margin: 0 auto 8px; width: 26px; height: 26px; opacity: 0.6; }
+  .skeleton-row td { border-bottom: none !important; padding: 8px 10px !important; }
+  .skeleton { height: 13px; border-radius: 4px; background: linear-gradient(90deg, var(--panel-raised) 25%, var(--panel-border-soft) 50%, var(--panel-raised) 75%); background-size: 200% 100%; animation: shimmer 1.4s ease-in-out infinite; }
+  @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
 
   .pill { padding: 3px 10px; border-radius: 20px; font-size: 10px; letter-spacing: 1px; font-weight: 600; display: inline-block; }
   .pill.LOW { background: var(--steel-deep); color: #d6e2e7; }
@@ -159,11 +196,16 @@
   .pill.HIGH.flash { animation: flash-high 1.4s ease-in-out infinite; }
   @keyframes flash-high { 0%,100% { box-shadow: 0 0 0 0 rgba(224,114,90,0); } 50% { box-shadow: 0 0 0 4px rgba(224,114,90,0.18); } }
 
+  .status-dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; margin-right: 6px; }
+  .status-dot.active { background: var(--ok); }
+  .status-dot.idle { background: var(--muted-dim); }
+
   input[type=file] { color: var(--muted); font-size: 12.5px; }
   select {
     background: var(--panel-raised); color: var(--text); border: 1px solid var(--panel-border);
-    padding: 8px 10px; border-radius: var(--radius-sm); font-size: 12.5px;
+    padding: 8px 10px; border-radius: var(--radius-sm); font-size: 12.5px; transition: border-color var(--transition-fast);
   }
+  select:hover, select:focus { border-color: var(--copper); }
   label.field-label { display: block; font-size: 10.5px; letter-spacing: 1px; text-transform: uppercase; color: var(--muted-dim); margin-bottom: 5px; }
   .controls-row { display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 16px; }
 
@@ -172,7 +214,7 @@
     max-height: 220px; overflow-y: auto; background: #0e0d0c; padding: 12px;
     border-radius: var(--radius-md); border: 1px solid var(--panel-border-soft); line-height: 1.6;
   }
-  .log div { border-bottom: 1px solid var(--panel-border-soft); padding: 2px 0; }
+  .log div { border-bottom: 1px solid var(--panel-border-soft); padding: 2px 0; animation: fadein 0.3s ease both; }
   .log div:last-child { border-bottom: none; }
 
   .banner { display: flex; gap: 10px; align-items: flex-start; padding: 11px 14px; border-radius: var(--radius-md); margin-bottom: 14px; font-size: 12px; line-height: 1.5; }
@@ -185,18 +227,126 @@
   .badge { font-size: 11px; padding: 4px 10px; border-radius: 20px; background: var(--panel-raised); border: 1px solid var(--panel-border); color: var(--muted); display: inline-flex; align-items: center; gap: 5px; }
   .badge.accent { color: var(--accent-bright); border-color: var(--copper-deep); }
 
+  .chip-row { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+  .chip { background: var(--panel-raised); border: 1px solid var(--panel-border-soft); color: var(--muted); padding: 6px 14px; border-radius: 20px; font-size: 11.5px; cursor: pointer; transition: all var(--transition-fast); letter-spacing: 0.3px; }
+  .chip:hover { border-color: var(--panel-border); color: var(--text); }
+  .chip.active { color: var(--ivory); border-color: var(--copper-deep); background: linear-gradient(90deg, var(--copper-deep), var(--panel-raised)); }
+  .chip .count { opacity: 0.7; margin-left: 4px; }
+
   .bs-grid { display: grid; gap: 2px; margin-top: 4px; border-radius: var(--radius-sm); overflow: hidden; }
-  .bs-cell { aspect-ratio: 4/3; cursor: default; transition: filter var(--transition-fast); }
-  .bs-cell:hover { filter: brightness(1.3); }
+  .bs-cell { aspect-ratio: 4/3; cursor: pointer; transition: filter var(--transition-fast), transform var(--transition-fast); position: relative; }
+  .bs-cell:hover { filter: brightness(1.35); transform: scale(1.04); z-index: 2; }
   .bs-cell.high { background: #3b5a2c; }
   .bs-cell.medium { background: #6b5420; }
   .bs-cell.low { background: #6e3123; }
   .bs-legend { display: flex; gap: 16px; margin-top: 10px; font-size: 11px; color: var(--muted); }
   .bs-legend span { display: inline-flex; align-items: center; gap: 6px; }
   .bs-legend i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+  .bs-tip { position: fixed; background: #0e0d0c; border: 1px solid var(--panel-border); color: var(--ivory); font-size: 11px; padding: 6px 10px; border-radius: var(--radius-sm); pointer-events: none; z-index: 300; max-width: 220px; box-shadow: var(--shadow-elevated); display: none; }
 
   .chart-wrap { margin-top: 6px; }
   .chart-wrap canvas { width: 100%; max-width: 420px; height: 140px; }
+
+  /* ---- Live feed / activity feed ---- */
+  .feed-item { display: flex; gap: 10px; align-items: flex-start; padding: 9px 0; border-bottom: 1px solid var(--panel-border-soft); }
+  .feed-item:last-child { border-bottom: none; }
+  .feed-dot { width: 9px; height: 9px; border-radius: 50%; margin-top: 4px; flex: none; }
+  .feed-dot.LOW { background: var(--steel); }
+  .feed-dot.MEDIUM { background: var(--warn); }
+  .feed-dot.HIGH { background: var(--danger-bright); }
+  .feed-text { font-size: 12.5px; color: var(--text); line-height: 1.4; }
+  .feed-meta { font-size: 10.5px; color: var(--muted-dim); margin-top: 2px; }
+
+  /* ---- Toasts ---- */
+  .toast-container { position: fixed; top: 72px; right: 20px; z-index: 500; display: flex; flex-direction: column; gap: 10px; pointer-events: none; max-width: 340px; }
+  .toast {
+    pointer-events: auto; background: linear-gradient(160deg, var(--panel-raised), var(--panel));
+    border: 1px solid var(--panel-border); border-left: 4px solid var(--danger-bright);
+    padding: 12px 14px; border-radius: var(--radius-md); box-shadow: var(--shadow-elevated);
+    display: flex; gap: 10px; opacity: 0; transform: translateX(24px); transition: all 0.35s cubic-bezier(.4,0,.2,1);
+  }
+  .toast.show { opacity: 1; transform: translateX(0); }
+  .toast.MEDIUM { border-left-color: var(--warn); }
+  .toast svg { color: var(--danger-bright); flex: none; margin-top: 1px; }
+  .toast.MEDIUM svg { color: var(--warn); }
+  .toast-title { font-weight: 600; font-size: 12.5px; letter-spacing: 0.3px; }
+  .toast-text { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+
+  /* ---- Drag & drop upload ---- */
+  .dropzone { border: 1.5px dashed var(--panel-border); border-radius: var(--radius-lg); padding: 28px; text-align: center; cursor: pointer; transition: all var(--transition-base); background: var(--panel); margin-bottom: 14px; }
+  .dropzone:hover, .dropzone.dragover { border-color: var(--copper); background: var(--panel-raised); }
+  .dropzone-inner { display: flex; flex-direction: column; align-items: center; gap: 6px; color: var(--muted); }
+  .dropzone-inner svg { color: var(--muted-dim); }
+  .dropzone-browse { color: var(--accent-bright); text-decoration: underline; }
+  .file-chip { display: none; align-items: center; justify-content: center; gap: 10px; color: var(--text); font-size: 13px; }
+  .file-chip .file-size { color: var(--muted-dim); font-size: 11px; }
+  .file-remove { background: none; border: 1px solid var(--panel-border); color: var(--muted); border-radius: 50%; width: 22px; height: 22px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; transition: all var(--transition-fast); }
+  .file-remove:hover { color: var(--danger-bright); border-color: var(--danger-bright); }
+
+  .progress-wrap { width: 100%; max-width: 420px; height: 8px; background: var(--panel-raised); border-radius: 20px; overflow: hidden; border: 1px solid var(--panel-border-soft); }
+  .progress-bar { height: 100%; background: linear-gradient(90deg, var(--copper), var(--copper-bright)); border-radius: 20px; transition: width 0.4s ease; }
+  .progress-bar.indeterminate { width: 40% !important; animation: indeterminate 1.3s ease-in-out infinite; }
+  @keyframes indeterminate { 0% { margin-left: -40%; } 100% { margin-left: 100%; } }
+
+  /* ---- Live surveillance HUD ---- */
+  .canvas-wrap { position: relative; display: inline-block; max-width: 560px; width: 100%; }
+  .canvas-wrap canvas { transition: border-color var(--transition-base), box-shadow var(--transition-base); }
+  .canvas-wrap.alert-high canvas { border-color: var(--danger-bright); box-shadow: 0 0 0 3px rgba(224,114,90,0.25); }
+  /* Dropped below row 2, not just right-anchored: the backend itself burns
+     "[zone] category" and "input: type" text into the top-left of every
+     annotated frame at native y=24 and y=44 (see modules/video_input.py).
+     Right-aligning alone isn't enough -- a long category name (e.g.
+     "environmental_background_movement") can run wide enough to collide
+     with this row horizontally even when both are right/left-anchored.
+     Starting this row below that two-line band guarantees no overlap
+     regardless of how long either side's text gets. */
+  .live-hud { position: absolute; top: 54px; left: 8px; right: 8px; display: flex; justify-content: flex-end; gap: 6px; flex-wrap: wrap; pointer-events: none; }
+  .hud-chip { background: rgba(10,9,8,0.68); backdrop-filter: blur(4px); padding: 3px 9px; border-radius: 20px; font-size: 10.5px; color: var(--ivory); border: 1px solid rgba(255,255,255,0.09); display: flex; align-items: center; gap: 5px; font-variant-numeric: tabular-nums; }
+  .hud-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--danger-bright); animation: pulse 1s infinite; }
+
+  /* ---- Multi-camera grid view (Live Surveillance) ---- */
+  .cam-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+  .cam-tile {
+    position: relative; background: #050504; border-radius: var(--radius-md); overflow: hidden;
+    border: 1px solid var(--panel-border-soft); border-left: 4px solid var(--steel-deep);
+    aspect-ratio: 4/3; transition: border-color var(--transition-base);
+  }
+  .cam-tile.level-HIGH { border-left-color: var(--danger-bright); }
+  .cam-tile.level-MEDIUM { border-left-color: var(--warn); }
+  .cam-tile.level-LOW { border-left-color: var(--ok); }
+  .cam-tile canvas { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .cam-placeholder {
+    width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 6px; color: var(--muted-dim); font-size: 11px; text-align: center; padding: 10px;
+  }
+  .cam-placeholder svg { opacity: 0.5; }
+  /* Right-aligned only: a live tile's own annotated frame already burns
+     "[zone] category" into its top-left corner (see modules/video_input.py),
+     so this overlay stays clear of that and just shows the clock. The zone
+     name itself lives in the bottom bar instead, for both live and idle
+     tiles alike. */
+  .cam-tile-top {
+    position: absolute; top: 0; left: 0; right: 0; display: flex; justify-content: flex-end;
+    padding: 7px 9px; font-size: 10.5px; color: #f2ecd9; font-variant-numeric: tabular-nums;
+    background: linear-gradient(180deg, rgba(0,0,0,0.5), transparent); pointer-events: none;
+  }
+  .cam-tile-bottom {
+    position: absolute; bottom: 0; left: 0; right: 0; display: flex; align-items: center; gap: 6px;
+    padding: 7px 9px; font-size: 11px; color: #f2ecd9; background: rgba(10,9,8,0.72);
+    backdrop-filter: blur(3px); pointer-events: none;
+  }
+  .cam-tile-bottom svg { color: var(--accent-bright); flex: none; }
+  .cam-live-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--danger-bright); animation: pulse 1s infinite; flex: none; }
+
+  /* ---- Gesture readout ---- */
+  .gesture-readout { display: flex; align-items: center; gap: 18px; padding: 18px; background: var(--panel); border: 1px solid var(--panel-border-soft); border-radius: var(--radius-lg); margin-bottom: 14px; }
+  .gesture-icon-wrap { width: 56px; height: 56px; border-radius: 50%; background: var(--panel-raised); border: 1px solid var(--panel-border); display: flex; align-items: center; justify-content: center; flex: none; color: var(--accent-bright); transition: all var(--transition-base); }
+  .gesture-icon-wrap.danger { color: var(--danger-bright); border-color: var(--danger-bright); box-shadow: 0 0 0 4px rgba(224,114,90,0.15); }
+  .gesture-name { font-size: 20px; font-weight: 600; letter-spacing: 0.3px; color: var(--text); }
+  .gesture-name.danger { color: var(--danger-bright); }
+  .gesture-meter { width: 220px; max-width: 48vw; height: 6px; background: var(--panel-raised); border-radius: 10px; overflow: hidden; margin-top: 8px; border: 1px solid var(--panel-border-soft); }
+  .gesture-meter-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--copper), var(--copper-bright)); transition: width 0.25s ease; }
+  .gesture-meter-fill.danger { background: linear-gradient(90deg, var(--danger), var(--danger-bright)); }
 
   #loginScreen, #changePwScreen {
     position: fixed; inset: 0;
@@ -207,6 +357,7 @@
     background: linear-gradient(160deg, var(--panel-raised), var(--panel));
     border: 1px solid var(--panel-border); border-radius: var(--radius-lg);
     padding: 36px; width: 340px; box-shadow: var(--shadow-elevated);
+    animation: fadein 0.4s ease both;
   }
   #loginScreen .brand-mark { display: flex; justify-content: center; margin-bottom: 14px; }
   #loginScreen .brand-mark svg { width: 40px; height: 40px; color: var(--accent-bright); }
@@ -221,18 +372,35 @@
   #loginScreen .error, #changePwScreen .error { color: var(--danger-bright); font-size: 11.5px; min-height: 16px; margin-top: 4px; }
   #loginScreen .hint { color: var(--muted-dim); font-size: 10.5px; margin-top: 16px; line-height: 1.6; border-top: 1px solid var(--panel-border-soft); padding-top: 12px; }
   .role-badge { padding: 2px 9px; border-radius: 20px; font-size: 9.5px; letter-spacing: 1px; text-transform: uppercase; background: var(--steel-deep); color: #d6e2e7; margin-left: 8px; font-weight: 600; }
+  .spinner { width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(0,0,0,0.25); border-top-color: #221506; animation: spin 0.7s linear infinite; display: inline-block; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  @media (max-width: 880px) {
+    .layout { flex-direction: column; }
+    nav { width: 100% !important; flex-direction: row; overflow-x: auto; border-right: none; border-bottom: 1px solid var(--panel-border-soft); padding: 10px 12px; gap: 6px; }
+    nav .nav-label { display: none; }
+    nav button { flex: none; width: auto; white-space: nowrap; padding: 8px 12px; }
+    nav button .nav-text { display: inline; }
+    .nav-collapse-toggle { display: none; }
+    main { padding: 18px 16px; max-width: 100%; }
+    header { padding: 10px 16px; }
+    header .clock { display: none; }
+    header .status-detail { display: none; }
+    .header-right { flex-basis: 100%; justify-content: space-between; gap: 10px; }
+    .toast-container { left: 12px; right: 12px; max-width: none; top: 64px; }
+  }
 </style>
 </head>
 <body>
 
 <div id="loginScreen">
   <div class="box">
-    <div class="brand-mark"><svg class="icon" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg></div>
+    <div class="brand-mark"><svg class="icon lg" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg></div>
     <h2>CHAKRAVYUH</h2>
     <p class="sub">Authorized personnel only</p>
     <input type="text" id="loginUser" placeholder="Username" autocomplete="username">
     <input type="password" id="loginPass" placeholder="Password" autocomplete="current-password">
-    <button class="action" style="width:100%; justify-content:center;" onclick="doLogin()">Sign In</button>
+    <button class="action" style="width:100%; justify-content:center;" id="loginBtn" onclick="doLogin()">Sign In</button>
     <div class="error" id="loginError"></div>
     <div class="hint">Demo accounts: officer1/officer123 (officer), commander/commander123 (commander). Change these before any real use.</div>
   </div>
@@ -250,29 +418,36 @@
   </div>
 </div>
 
+<div id="toastContainer" class="toast-container"></div>
+<div class="bs-tip" id="bsTip"></div>
+
 <div id="appRoot" style="display:none">
 <header>
   <div class="brand">
     <svg class="icon" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg>
     <h1>CHAKRAVYUH<small>Border Surveillance Intelligence</small></h1>
   </div>
-  <div style="display:flex; align-items:center; gap:18px;">
-    <div class="status"><span class="dot" id="healthDot"></span><span id="healthStatus">checking backend…</span></div>
+  <div class="header-right">
+    <span class="clock" id="headerClock">--:--:--</span>
+    <div class="status"><span class="dot" id="healthDot"></span><span id="healthStatus">checking backend…</span><span class="status-detail" id="healthDetail"></span></div>
     <div id="userBadge"></div>
     <button class="action ghost" onclick="doLogout()"><svg class="icon" viewBox="0 0 24 24"><path d="M9 4H5v16h4M16 8l4 4-4 4M20 12H9"/></svg> Sign Out</button>
   </div>
 </header>
 <div class="layout">
-  <nav>
+  <nav id="sideNav">
     <div class="nav-label">Operations</div>
-    <button data-tab="dashboard" class="active"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg> Command Center</button>
-    <button data-tab="upload"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18M3 15h18M8 5v4M8 15v4M16 5v4M16 15v4"/></svg> Video Analysis</button>
-    <button data-tab="live"><svg class="icon" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.2"/></svg> Live Surveillance</button>
-    <button data-tab="zones"><svg class="icon" viewBox="0 0 24 24"><path d="M9 4l-6 2v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg> Zone Management</button>
-    <button data-tab="alerts"><svg class="icon" viewBox="0 0 24 24"><path d="M6 10a6 6 0 1112 0c0 4 1.5 5.5 2 6H4c.5-.5 2-2 2-6z"/><path d="M9.5 19a2.5 2.5 0 005 0"/></svg> Alert History</button>
-    <button data-tab="gestures"><svg class="icon" viewBox="0 0 24 24"><path d="M8 11V5a1.5 1.5 0 013 0v5M11 10V4a1.5 1.5 0 013 0v6M14 10.5V6a1.5 1.5 0 013 0v7M8 11l-1.5-1.3A1.5 1.5 0 004 11l3 7h8l2-5c.5-1.2.5-2.6 0-3.5"/></svg> Gesture Controls</button>
+    <button data-tab="dashboard" class="active"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg> <span class="nav-text">Command Center</span></button>
+    <button data-tab="upload"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18M3 15h18M8 5v4M8 15v4M16 5v4M16 15v4"/></svg> <span class="nav-text">Video Analysis</span></button>
+    <button data-tab="live"><svg class="icon" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.2"/></svg> <span class="nav-text">Live Surveillance</span><span class="nav-dot" id="liveNavDot" style="display:none"></span></button>
+    <button data-tab="zones"><svg class="icon" viewBox="0 0 24 24"><path d="M9 4l-6 2v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg> <span class="nav-text">Zone Management</span></button>
+    <button data-tab="alerts"><svg class="icon" viewBox="0 0 24 24"><path d="M6 10a6 6 0 1112 0c0 4 1.5 5.5 2 6H4c.5-.5 2-2 2-6z"/><path d="M9.5 19a2.5 2.5 0 005 0"/></svg> <span class="nav-text">Alert History</span></button>
+    <button data-tab="gestures"><svg class="icon" viewBox="0 0 24 24"><path d="M8 11V5a1.5 1.5 0 013 0v5M11 10V4a1.5 1.5 0 013 0v6M14 10.5V6a1.5 1.5 0 013 0v7M8 11l-1.5-1.3A1.5 1.5 0 004 11l3 7h8l2-5c.5-1.2.5-2.6 0-3.5"/></svg> <span class="nav-text">Gesture Controls</span></button>
     <div class="nav-label" id="adminNavLabel" style="display:none">Oversight</div>
-    <button data-tab="security" id="securityNavBtn" style="display:none"><svg class="icon" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg> Security Log</button>
+    <button data-tab="security" id="securityNavBtn" style="display:none"><svg class="icon" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg> <span class="nav-text">Security Log</span></button>
+    <button class="icon-btn nav-collapse-toggle" id="navCollapseToggle" title="Collapse sidebar">
+      <svg class="icon" viewBox="0 0 24 24" id="navCollapseIcon"><path d="M15 6l-6 6 6 6"/></svg>
+    </button>
   </nav>
   <main>
 
@@ -285,25 +460,45 @@
       </div>
       <div class="grid">
         <div class="card"><div class="label"><svg class="icon" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.5 4.5l2 2M17.5 17.5l2 2M19.5 4.5l-2 2M6.5 17.5l-2 2"/></svg> Model</div><div class="big" id="modelName">—</div><div class="foot">YOLOv8n + ByteTrack</div></div>
-        <div class="card"><div class="label"><svg class="icon" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.2"/></svg> Live Cameras</div><div class="big" id="liveCount">0</div><div class="foot">active sessions</div></div>
-        <div class="card"><div class="label"><svg class="icon" viewBox="0 0 24 24"><path d="M9 4l-6 2v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg> Zones</div><div class="big" id="zoneCount">0</div><div class="foot">configured</div></div>
-        <div class="card"><div class="label"><svg class="icon" viewBox="0 0 24 24"><path d="M6 10a6 6 0 1112 0c0 4 1.5 5.5 2 6H4c.5-.5 2-2 2-6z"/><path d="M9.5 19a2.5 2.5 0 005 0"/></svg> Alerts</div><div class="big" id="alertCount">0</div><div class="foot">all time</div></div>
+        <div class="card"><div class="label"><svg class="icon" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.2"/></svg> Live Cameras</div><div class="big" id="liveCount" data-val="0">0</div><div class="foot">active sessions</div></div>
+        <div class="card"><div class="label"><svg class="icon" viewBox="0 0 24 24"><path d="M9 4l-6 2v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg> Zones</div><div class="big" id="zoneCount" data-val="0">0</div><div class="foot">configured</div></div>
+        <div class="card"><div class="label"><svg class="icon" viewBox="0 0 24 24"><path d="M6 10a6 6 0 1112 0c0 4 1.5 5.5 2 6H4c.5-.5 2-2 2-6z"/><path d="M9.5 19a2.5 2.5 0 005 0"/></svg> Alerts</div><div class="big" id="alertCount" data-val="0">0</div><div class="foot">all time</div></div>
       </div>
       <div class="banner info"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/></svg> <div>This is a real CPU-run YOLOv8n + ByteTrack pipeline, not a simulation. Expect modest FPS on CPU-only hardware. Gesture recognition and the live-webcam path need a machine with a camera and normal internet (for the one-time hand-landmarker download) — this was built and tested without either.</div></div>
 
+      <div class="two-col">
+        <div class="panel">
+          <p class="panel-title"><span class="t"><svg class="icon" viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></svg> Alerts by Level</span></p>
+          <div class="chart-wrap"><canvas id="alertLevelChart" width="420" height="140"></canvas></div>
+        </div>
+        <div class="panel">
+          <p class="panel-title"><span class="t"><svg class="icon" viewBox="0 0 24 24"><path d="M6 10a6 6 0 1112 0c0 4 1.5 5.5 2 6H4c.5-.5 2-2 2-6z"/><path d="M9.5 19a2.5 2.5 0 005 0"/></svg> Live Activity</span></p>
+          <div id="liveActivityFeed"></div>
+        </div>
+      </div>
       <div class="panel">
-        <p class="panel-title"><svg class="icon" viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></svg> Alerts by Level</p>
-        <div class="chart-wrap"><canvas id="alertLevelChart" width="420" height="140"></canvas></div>
+        <p class="panel-title"><span class="t"><svg class="icon" viewBox="0 0 24 24"><path d="M3 12h4l3-9 4 18 3-9h4"/></svg> Alert Trend</span><span style="font-size:10.5px; color:var(--muted-dim);">last ~3 min</span></p>
+        <div class="chart-wrap"><canvas id="alertTrendChart" width="900" height="110" style="max-width:100%;"></canvas></div>
       </div>
     </section>
 
     <section id="tab-upload" style="display:none">
       <div class="page-head"><div><h2>Upload CCTV Footage</h2><p class="subtitle">Standard RGB, night-vision, or mountain-border daylight clips. Thermal is accepted but flagged unsupported — see Input Type below.</p></div></div>
+
+      <div class="dropzone" id="uploadDropzone">
+        <input type="file" id="videoFile" accept=".mp4,.avi,.mov,.mkv" style="display:none">
+        <div class="dropzone-inner" id="dropzoneInner">
+          <svg class="icon lg" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a2 2 0 002 2h12a2 2 0 002-2v-3"/></svg>
+          <p style="margin:6px 0 0;">Drag &amp; drop footage here, or <span class="dropzone-browse">browse</span></p>
+          <p class="subtitle" style="margin:4px 0 0;">MP4, AVI, MOV, MKV</p>
+        </div>
+        <div class="file-chip" id="uploadFileChip"></div>
+      </div>
+
       <div class="controls-row">
-        <div><label class="field-label">Footage file</label><input type="file" id="videoFile" accept=".mp4,.avi,.mov,.mkv"></div>
         <div><label class="field-label">Zone</label><select id="uploadZone"></select></div>
         <div><label class="field-label">Input type</label><select id="uploadInputMode"></select></div>
-        <button class="action" onclick="uploadVideo()"><svg class="icon" viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></svg> Analyze</button>
+        <button class="action" id="analyzeBtn" onclick="uploadVideo()"><svg class="icon" viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></svg> Analyze</button>
       </div>
       <div id="uploadModeWarning"></div>
       <div id="uploadProgress"></div>
@@ -312,6 +507,10 @@
 
     <section id="tab-live" style="display:none">
       <div class="page-head"><div><h2>Live Surveillance</h2><p class="subtitle">Streams your browser's camera through the real detection pipeline over a WebSocket.</p></div></div>
+      <div class="chip-row" id="liveViewToggle">
+        <button class="chip active" data-view="single">Single Camera</button>
+        <button class="chip" data-view="grid">Grid View</button>
+      </div>
       <div class="controls-row">
         <div><label class="field-label">Zone</label><select id="liveZone"></select></div>
         <div><label class="field-label">Input type</label><select id="liveInputMode"></select></div>
@@ -319,57 +518,87 @@
           <input type="checkbox" id="liveShowBlindSpots"> Show coverage overlay
         </label>
         <button class="action" id="startLiveBtn" onclick="startLive()"><svg class="icon" viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></svg> Start Webcam</button>
-        <button class="action danger" onclick="stopLive()"><svg class="icon" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/></svg> Stop</button>
+        <button class="action danger" id="stopLiveBtn" onclick="stopLive()" disabled><svg class="icon" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/></svg> Stop</button>
       </div>
       <div id="liveModeWarning"></div>
-      <div style="display:flex; gap:18px; flex-wrap:wrap; align-items:flex-start;">
-        <div>
-          <div class="label" style="color:var(--muted); font-size:10.5px; letter-spacing:1px; text-transform:uppercase; margin-bottom:6px;">Your Camera</div>
-          <video id="localVideo" autoplay muted playsinline></video>
-        </div>
-        <div>
-          <div class="label" style="color:var(--muted); font-size:10.5px; letter-spacing:1px; text-transform:uppercase; margin-bottom:6px;">Detection Output</div>
-          <canvas class="view" id="outputCanvas" width="640" height="480"></canvas>
-          <div class="badge-row" id="liveInputBadges"></div>
-        </div>
-        <div style="min-width:220px; flex:1;">
-          <div class="panel" style="margin-bottom:0;">
-            <p class="panel-title"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg> Coverage Reliability</p>
-            <div class="bs-grid" id="liveBlindSpotGrid" style="grid-template-columns: repeat(8, 1fr);"></div>
-            <div class="bs-legend">
-              <span><i style="background:#3b5a2c"></i>High</span>
-              <span><i style="background:#6b5420"></i>Medium</span>
-              <span><i style="background:#6e3123"></i>Low</span>
+
+      <div id="liveSingleView">
+        <div style="display:flex; gap:18px; flex-wrap:wrap; align-items:flex-start;">
+          <div>
+            <div class="label" style="color:var(--muted); font-size:10.5px; letter-spacing:1px; text-transform:uppercase; margin-bottom:6px;">Your Camera</div>
+            <video id="localVideo" autoplay muted playsinline></video>
+          </div>
+          <div>
+            <div class="label" style="color:var(--muted); font-size:10.5px; letter-spacing:1px; text-transform:uppercase; margin-bottom:6px;">Detection Output</div>
+            <div class="canvas-wrap" id="canvasWrap">
+              <canvas class="view" id="outputCanvas" width="640" height="480"></canvas>
+              <div class="live-hud" id="liveHud" style="display:none">
+                <span class="hud-chip"><span class="hud-dot"></span> LIVE</span>
+                <span class="hud-chip" id="hudFps">-- fps</span>
+                <span class="hud-chip" id="hudPersons">0 persons</span>
+                <span class="hud-chip" id="hudCategory">--</span>
+              </div>
+            </div>
+            <div class="badge-row" id="liveInputBadges"></div>
+          </div>
+          <div style="min-width:220px; flex:1;">
+            <div class="panel" style="margin-bottom:0;">
+              <p class="panel-title"><span class="t"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg> Coverage Reliability</span></p>
+              <div class="bs-grid" id="liveBlindSpotGrid" style="grid-template-columns: repeat(8, 1fr);"></div>
+              <div class="bs-legend">
+                <span><i style="background:#3b5a2c"></i>High</span>
+                <span><i style="background:#6b5420"></i>Medium</span>
+                <span><i style="background:#6e3123"></i>Low</span>
+              </div>
             </div>
           </div>
         </div>
+        <div class="log" id="liveLog" style="margin-top:14px;"></div>
       </div>
-      <div class="log" id="liveLog" style="margin-top:14px;"></div>
+
+      <div id="liveGridView" style="display:none">
+        <div class="banner info"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/></svg> <div>Your machine has one webcam, so only the zone you start above shows a real live feed. Other tiles show that zone's last known status, not a fabricated camera — wire up additional physical cameras to drive the rest.</div></div>
+        <div class="cam-grid" id="camGrid"></div>
+      </div>
     </section>
 
     <section id="tab-zones" style="display:none">
       <div class="page-head"><div><h2>Zone Management</h2><p class="subtitle">Every configured surveillance zone and its current source.</p></div></div>
-      <table id="zoneTable"><thead><tr><th>Zone</th><th>Source</th><th>Status</th><th>Updated</th></tr></thead><tbody></tbody></table>
+      <div class="table-wrap"><table id="zoneTable"><thead><tr><th>Zone</th><th>Source</th><th>Status</th><th>Updated</th></tr></thead><tbody><tr class="skeleton-row"><td colspan="4"><div class="skeleton"></div></td></tr></tbody></table></div>
     </section>
 
     <section id="tab-alerts" style="display:none">
       <div class="page-head"><div><h2>Alert History</h2><p class="subtitle">Every threat-level alert raised by the pipeline, newest first.</p></div></div>
-      <table id="alertTable"><thead><tr><th>Level</th><th>Zone</th><th>Track</th><th>Reason</th><th>State</th><th>Action</th></tr></thead><tbody></tbody></table>
+      <div class="chip-row" id="alertFilters">
+        <button class="chip active" data-level="ALL">All <span class="count" id="countALL"></span></button>
+        <button class="chip" data-level="LOW">Low <span class="count" id="countLOW"></span></button>
+        <button class="chip" data-level="MEDIUM">Medium <span class="count" id="countMEDIUM"></span></button>
+        <button class="chip" data-level="HIGH">High <span class="count" id="countHIGH"></span></button>
+      </div>
+      <div class="table-wrap"><table id="alertTable"><thead><tr><th>Level</th><th>Zone</th><th>Track</th><th>Reason</th><th>State</th><th>Action</th></tr></thead><tbody><tr class="skeleton-row"><td colspan="6"><div class="skeleton"></div></td></tr></tbody></table></div>
     </section>
 
     <section id="tab-gestures" style="display:none">
       <div class="page-head"><div><h2>Gesture Controls</h2><p class="subtitle">17-gesture defense hand-signal vocabulary, including danger/assistance signals wired to real alerts.</p></div></div>
       <div class="banner warn"><svg class="icon" viewBox="0 0 24 24"><path d="M12 3l10 18H2z"/><path d="M12 10v4M12 17v.01"/></svg> <div>Open palm = confirm · Thumbs up = reviewed · Thumbs down = dismiss · Swipe = switch zone · Held fist / distress wave / both-hands-raised = danger signal (raises a real HIGH alert). Classification logic is unit-tested against synthetic landmarks only — verify against a real camera and hand before relying on this for a demo.</div></div>
       <div class="controls-row">
-        <button class="action" onclick="startGestures()"><svg class="icon" viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></svg> Start Gesture Recognition</button>
-        <button class="action danger" onclick="stopGestures()"><svg class="icon" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/></svg> Stop</button>
+        <button class="action" id="startGestureBtn" onclick="startGestures()"><svg class="icon" viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></svg> Start Gesture Recognition</button>
+        <button class="action danger" id="stopGestureBtn" onclick="stopGestures()" disabled><svg class="icon" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/></svg> Stop</button>
       </div>
+      <div class="gesture-readout">
+        <div class="gesture-icon-wrap" id="gestureIconWrap"><svg class="icon lg" viewBox="0 0 24 24"><path d="M8 11V5a1.5 1.5 0 013 0v5M11 10V4a1.5 1.5 0 013 0v6M14 10.5V6a1.5 1.5 0 013 0v7M8 11l-1.5-1.3A1.5 1.5 0 004 11l3 7h8l2-5c.5-1.2.5-2.6 0-3.5"/></svg></div>
+        <div style="flex:1;">
+          <div class="gesture-name" id="gestureName">Waiting for input…</div>
+          <div class="gesture-meter"><div class="gesture-meter-fill" id="gestureMeterFill"></div></div>
+        </div>
+      </div>
+      <div class="badge-row" id="gestureHistory" style="margin-bottom:12px;"></div>
       <div class="log" id="gestureLog"></div>
     </section>
 
     <section id="tab-security" style="display:none">
       <div class="page-head"><div><h2>Security Log</h2><p class="subtitle">Commander-only. Every live config change and every file-integrity mismatch (software tampered on disk) appears here — not just alerts shown to officers.</p></div></div>
-      <table id="securityTable"><thead><tr><th>Time</th><th>Kind</th><th>Actor</th><th>Detail</th></tr></thead><tbody></tbody></table>
+      <div class="table-wrap"><table id="securityTable"><thead><tr><th>Time</th><th>Kind</th><th>Actor</th><th>Detail</th></tr></thead><tbody><tr class="skeleton-row"><td colspan="4"><div class="skeleton"></div></td></tr></tbody></table></div>
     </section>
 
   </main>
@@ -379,16 +608,18 @@
 <script>
 // ---------------------------------------------------------------------------
 // Small set of inline icon strings for HTML that's built dynamically at
-// runtime (banners, badges) -- plain stroke-based SVG, no icon font / CDN,
-// so the UI stays fully offline-capable (see README "Offline operation").
-// Static markup above embeds the same SVGs directly rather than through
-// this object; this object exists only for the template strings below.
+// runtime (banners, badges, toasts) -- plain stroke-based SVG, no icon font
+// / CDN, so the UI stays fully offline-capable (see README "Offline
+// operation"). Static markup above embeds the same SVGs directly rather
+// than through this object; this object exists only for template strings.
 // ---------------------------------------------------------------------------
 const ICONS = {
   INFO: '<svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/></svg>',
   WARN: '<svg class="icon" viewBox="0 0 24 24"><path d="M12 3l10 18H2z"/><path d="M12 10v4M12 17v.01"/></svg>',
   DANGER: '<svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15 9l-6 6M9 9l6 6"/></svg>',
   CPU: '<svg class="icon" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.5 4.5l2 2M17.5 17.5l2 2M19.5 4.5l-2 2M6.5 17.5l-2 2"/></svg>',
+  ZONE: '<svg class="icon" viewBox="0 0 24 24"><path d="M9 4l-6 2v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg>',
+  FILE: '<svg class="icon" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18M3 15h18M8 5v4M8 15v4M16 5v4M16 15v4"/></svg>',
 };
 
 const API = "";
@@ -397,6 +628,58 @@ let gestureWS = null, gestureStream = null, gestureInterval = null;
 let currentUser = null;
 let inputModesCache = null;
 let currentLiveInputMode = 'auto';
+let liveViewMode = 'single';
+let activeLiveZone = null;
+let currentAlertFilter = 'ALL';
+let lastAlerts = [];
+let lastSeenAlertId = null;
+let alertTrendPoints = [];
+let liveFpsSmoothed = null, liveLastFrameTime = null;
+
+// ------------------------------- helpers ----------------------------------
+
+function timeAgo(epochSeconds) {
+  const diff = Math.max(0, (Date.now() / 1000) - epochSeconds);
+  if (diff < 60) return Math.floor(diff) + 's ago';
+  if (diff < 3600) return Math.floor(diff / 60) + 'm ago';
+  if (diff < 86400) return Math.floor(diff / 3600) + 'h ago';
+  return Math.floor(diff / 86400) + 'd ago';
+}
+
+function setCounter(el, value) {
+  value = Number(value) || 0;
+  const start = Number(el.dataset.val || 0);
+  if (start === value) { el.textContent = value; return; }
+  const startTime = performance.now();
+  const dur = 450;
+  function step(now) {
+    const p = Math.min(1, (now - startTime) / dur);
+    const eased = 1 - Math.pow(1 - p, 3);
+    el.textContent = Math.round(start + (value - start) * eased);
+    if (p < 1) requestAnimationFrame(step);
+    else { el.textContent = value; el.dataset.val = value; }
+  }
+  requestAnimationFrame(step);
+}
+
+function toast(level, title, text) {
+  const container = document.getElementById('toastContainer');
+  const el = document.createElement('div');
+  el.className = `toast ${level}`;
+  el.innerHTML = `${level === 'HIGH' ? ICONS.DANGER : ICONS.WARN}<div><div class="toast-title">${title}</div><div class="toast-text">${text}</div></div>`;
+  container.appendChild(el);
+  requestAnimationFrame(() => el.classList.add('show'));
+  setTimeout(() => {
+    el.classList.remove('show');
+    setTimeout(() => el.remove(), 350);
+  }, 6000);
+}
+
+function emptyRow(colspan, iconSvg, text) {
+  return `<tr><td colspan="${colspan}" class="empty-state">${iconSvg}${text}</td></tr>`;
+}
+
+// ------------------------------- auth / shell ------------------------------
 
 async function checkAuth() {
   try {
@@ -422,6 +705,7 @@ async function checkAuth() {
     refreshHealth();
     loadZones();
     loadInputModes();
+    loadAlerts();
   } catch (e) {
     document.getElementById('loginScreen').style.display = 'flex';
     document.getElementById('changePwScreen').style.display = 'none';
@@ -466,7 +750,11 @@ async function doLogin() {
   const username = document.getElementById('loginUser').value;
   const password = document.getElementById('loginPass').value;
   const errEl = document.getElementById('loginError');
+  const btn = document.getElementById('loginBtn');
   errEl.textContent = '';
+  const originalHTML = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Signing in…';
   try {
     const r = await fetch(API + '/api/auth/login', {
       method: 'POST', headers: {'Content-Type': 'application/json'},
@@ -480,6 +768,9 @@ async function doLogin() {
     checkAuth();
   } catch (e) {
     errEl.textContent = 'Could not reach backend';
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = originalHTML;
   }
 }
 
@@ -490,11 +781,13 @@ async function doLogout() {
 }
 
 document.getElementById('loginPass').addEventListener('keydown', (e) => { if (e.key === 'Enter') doLogin(); });
+document.getElementById('loginUser').addEventListener('keydown', (e) => { if (e.key === 'Enter') doLogin(); });
 
-document.querySelectorAll('nav button').forEach(btn => {
+document.querySelectorAll('nav button[data-tab]').forEach(btn => {
   btn.addEventListener('click', () => {
-    document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('nav button[data-tab]').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
+    btn.scrollIntoView({inline: 'center', block: 'nearest'});
     document.querySelectorAll('main section').forEach(s => s.style.display = 'none');
     document.getElementById('tab-' + btn.dataset.tab).style.display = 'block';
     if (btn.dataset.tab === 'zones') loadZones();
@@ -503,12 +796,52 @@ document.querySelectorAll('nav button').forEach(btn => {
   });
 });
 
+// Collapsible sidebar (desktop only -- CSS disables the toggle on narrow
+// viewports, where the nav becomes a horizontal top bar instead).
+(function initNavCollapse() {
+  const nav = document.getElementById('sideNav');
+  const toggle = document.getElementById('navCollapseToggle');
+  const icon = document.getElementById('navCollapseIcon');
+  let collapsed = false;
+  try { collapsed = localStorage.getItem('cv_nav_collapsed') === '1'; } catch (e) { /* storage unavailable */ }
+  function apply() {
+    nav.classList.toggle('collapsed', collapsed);
+    icon.innerHTML = collapsed ? '<path d="M9 6l6 6-6 6"/>' : '<path d="M15 6l-6 6 6 6"/>';
+  }
+  apply();
+  toggle.addEventListener('click', () => {
+    collapsed = !collapsed;
+    apply();
+    try { localStorage.setItem('cv_nav_collapsed', collapsed ? '1' : '0'); } catch (e) { /* ignore */ }
+  });
+})();
+
+setInterval(() => {
+  document.getElementById('headerClock').textContent = new Date().toLocaleTimeString();
+  if (liveViewMode === 'grid') zonesCache.forEach(z => tickCamClock(z.id));
+}, 1000);
+document.getElementById('headerClock').textContent = new Date().toLocaleTimeString();
+
+// Escape key stops whichever live stream is currently running -- a quick
+// panic/cleanup key while demoing.
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  if (liveWS || liveStream) stopLive();
+  if (gestureWS || gestureStream) stopGestures();
+});
+
+// ------------------------------- security log -------------------------------
+
 async function loadSecurityLog() {
   const r = await fetch(API + '/api/security-log');
   if (!r.ok) return;
   const events = await r.json();
   const tbody = document.querySelector('#securityTable tbody');
   tbody.innerHTML = '';
+  if (!events.length) {
+    tbody.innerHTML = emptyRow(4, ICONS.INFO, 'No security events recorded yet.');
+    return;
+  }
   events.forEach(e => {
     const tr = document.createElement('tr');
     tr.innerHTML = `<td>${new Date(e.timestamp*1000).toLocaleString()}</td><td>${e.kind}</td><td>${e.actor}</td><td>${e.detail}</td>`;
@@ -516,17 +849,22 @@ async function loadSecurityLog() {
   });
 }
 
+// ------------------------------- health / modes -----------------------------
+
 async function refreshHealth() {
+  const t0 = performance.now();
   try {
     const r = await fetch(API + '/api/health');
+    const ms = Math.round(performance.now() - t0);
     const d = await r.json();
-    document.getElementById('healthStatus').textContent =
-      `backend online · model ${d.model} · live cams: ${d.live_camera_count}`;
+    document.getElementById('healthStatus').textContent = 'backend online';
+    document.getElementById('healthDetail').textContent = ` · ${ms}ms · model ${d.model} · live cams: ${d.live_camera_count}`;
     document.getElementById('healthDot').className = 'dot online';
     document.getElementById('modelName').textContent = d.model;
-    document.getElementById('liveCount').textContent = d.live_camera_count;
+    setCounter(document.getElementById('liveCount'), d.live_camera_count);
   } catch (e) {
     document.getElementById('healthStatus').textContent = 'backend unreachable';
+    document.getElementById('healthDetail').textContent = '';
     document.getElementById('healthDot').className = 'dot offline';
   }
 }
@@ -576,17 +914,26 @@ function updateLiveModeWarning() {
   el.innerHTML = (info && !info.supported) ? bannerHTML('danger', 'DANGER', info.caveat) : '';
 }
 
+// ------------------------------- zones --------------------------------------
+
+let zonesCache = [];
+
 async function loadZones() {
   const r = await fetch(API + '/api/zones');
   const zones = await r.json();
-  document.getElementById('zoneCount').textContent = zones.length;
+  zonesCache = zones;
+  setCounter(document.getElementById('zoneCount'), zones.length);
   const tbody = document.querySelector('#zoneTable tbody');
   tbody.innerHTML = '';
   const selects = [document.getElementById('uploadZone'), document.getElementById('liveZone')];
   selects.forEach(sel => sel.innerHTML = '');
+  if (!zones.length) {
+    tbody.innerHTML = emptyRow(4, ICONS.ZONE, 'No zones configured yet.');
+  }
   zones.forEach(z => {
     const tr = document.createElement('tr');
-    tr.innerHTML = `<td>${z.id}</td><td>${z.source_label || '—'}</td><td>${z.status}</td><td>${new Date(z.last_updated*1000).toLocaleTimeString()}</td>`;
+    const active = (z.status || '').toLowerCase().includes('active') || (z.status || '').toLowerCase().includes('live');
+    tr.innerHTML = `<td><span class="status-dot ${active ? 'active' : 'idle'}"></span>${z.id}</td><td>${z.source_label || '—'}</td><td>${z.status}</td><td>${new Date(z.last_updated*1000).toLocaleTimeString()}</td>`;
     tbody.appendChild(tr);
     selects.forEach(sel => {
       const opt = document.createElement('option');
@@ -594,14 +941,60 @@ async function loadZones() {
       sel.appendChild(opt);
     });
   });
+  if (liveViewMode === 'grid') renderCamGrid();
 }
+
+// ------------------------------- alerts --------------------------------------
 
 async function loadAlerts() {
   const r = await fetch(API + '/api/alerts');
   const alerts = await r.json();
-  document.getElementById('alertCount').textContent = alerts.length;
+  lastAlerts = alerts;
+  setCounter(document.getElementById('alertCount'), alerts.length);
+
+  // Toast any brand-new HIGH alerts since the previous poll (skip the very
+  // first load so opening the app doesn't dump a toast for all of history).
+  if (lastSeenAlertId !== null) {
+    const fresh = alerts.filter(a => a.id > lastSeenAlertId);
+    fresh.filter(a => a.level === 'HIGH').slice(0, 3).forEach(a => {
+      toast('HIGH', `HIGH alert — ${a.zone_id}`, a.reason);
+    });
+    if (fresh.some(a => a.level === 'MEDIUM')) {
+      // Keep nav dot logic in sync even if the user is on another tab.
+    }
+  }
+  if (alerts.length) lastSeenAlertId = Math.max(lastSeenAlertId || 0, ...alerts.map(a => a.id));
+
+  // Rolling trend point for the sparkline.
+  const counts = {LOW: 0, MEDIUM: 0, HIGH: 0};
+  alerts.forEach(a => { if (counts[a.level] !== undefined) counts[a.level]++; });
+  alertTrendPoints.push({t: Date.now(), ...counts});
+  if (alertTrendPoints.length > 40) alertTrendPoints.shift();
+
+  renderAlertTable();
+  renderLiveActivity();
+  drawAlertLevelChart(alerts);
+  drawAlertTrendChart();
+  // Light refresh only -- a full renderCamGrid() here would blow away the
+  // live tile's canvas (and its in-flight image draws) every 5s.
+  if (liveViewMode === 'grid') refreshIdleCamBorders();
+}
+
+function renderAlertTable() {
+  const alerts = currentAlertFilter === 'ALL' ? lastAlerts : lastAlerts.filter(a => a.level === currentAlertFilter);
+  const counts = {LOW: 0, MEDIUM: 0, HIGH: 0};
+  lastAlerts.forEach(a => { if (counts[a.level] !== undefined) counts[a.level]++; });
+  document.getElementById('countALL').textContent = lastAlerts.length ? `(${lastAlerts.length})` : '';
+  document.getElementById('countLOW').textContent = counts.LOW ? `(${counts.LOW})` : '';
+  document.getElementById('countMEDIUM').textContent = counts.MEDIUM ? `(${counts.MEDIUM})` : '';
+  document.getElementById('countHIGH').textContent = counts.HIGH ? `(${counts.HIGH})` : '';
+
   const tbody = document.querySelector('#alertTable tbody');
   tbody.innerHTML = '';
+  if (!alerts.length) {
+    tbody.innerHTML = emptyRow(6, ICONS.INFO, currentAlertFilter === 'ALL' ? 'No alerts raised yet.' : `No ${currentAlertFilter} alerts.`);
+    return;
+  }
   alerts.slice(0, 50).forEach(a => {
     const tr = document.createElement('tr');
     const flashClass = (a.level === 'HIGH' && a.state !== 'dismissed' && a.state !== 'confirmed') ? ' flash' : '';
@@ -610,7 +1003,32 @@ async function loadAlerts() {
           <button class="action danger" style="padding:4px 10px;" onclick="alertAction(${a.id},'dismiss')">✕</button></td>`;
     tbody.appendChild(tr);
   });
-  drawAlertLevelChart(alerts);
+}
+
+document.querySelectorAll('#alertFilters .chip').forEach(chip => {
+  chip.addEventListener('click', () => {
+    currentAlertFilter = chip.dataset.level;
+    document.querySelectorAll('#alertFilters .chip').forEach(c => c.classList.remove('active'));
+    chip.classList.add('active');
+    renderAlertTable();
+  });
+});
+
+function renderLiveActivity() {
+  const el = document.getElementById('liveActivityFeed');
+  if (!lastAlerts.length) {
+    el.innerHTML = `<p class="subtitle" style="margin:0;">No alerts yet — activity will appear here as the pipeline runs.</p>`;
+    return;
+  }
+  el.innerHTML = lastAlerts.slice(0, 6).map(a => `
+    <div class="feed-item">
+      <span class="feed-dot ${a.level}"></span>
+      <div>
+        <div class="feed-text">${a.reason}</div>
+        <div class="feed-meta">${a.zone_id} · ${timeAgo(a.timestamp)}</div>
+      </div>
+    </div>
+  `).join('');
 }
 
 function drawAlertLevelChart(alerts) {
@@ -642,22 +1060,118 @@ function drawAlertLevelChart(alerts) {
   });
 }
 
+function drawAlertTrendChart() {
+  const canvas = document.getElementById('alertTrendChart');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width, h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+  if (alertTrendPoints.length < 2) {
+    ctx.fillStyle = '#6b6454';
+    ctx.font = '11px "Segoe UI", sans-serif';
+    ctx.fillText('Collecting data…', 10, h / 2);
+    return;
+  }
+  const series = [
+    {key: 'HIGH', color: '#e0725a'},
+    {key: 'MEDIUM', color: '#c99a3a'},
+    {key: 'LOW', color: '#8b98a1'},
+  ];
+  const max = Math.max(1, ...alertTrendPoints.flatMap(p => [p.LOW, p.MEDIUM, p.HIGH]));
+  const padL = 24, padB = 16, padT = 8;
+  const plotW = w - padL - 8, plotH = h - padB - padT;
+  // gridlines
+  ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+  ctx.lineWidth = 1;
+  for (let i = 0; i <= 2; i++) {
+    const y = padT + (plotH / 2) * i;
+    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - 8, y); ctx.stroke();
+  }
+  series.forEach(s => {
+    ctx.beginPath();
+    alertTrendPoints.forEach((p, i) => {
+      const x = padL + (i / (alertTrendPoints.length - 1)) * plotW;
+      const y = padT + plotH - (p[s.key] / max) * plotH;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.strokeStyle = s.color; ctx.lineWidth = 2; ctx.stroke();
+  });
+  ctx.fillStyle = '#6b6454';
+  ctx.font = '10px "Segoe UI", sans-serif';
+  ctx.fillText(String(max), 2, padT + 8);
+  ctx.fillText('0', 10, padT + plotH + 4);
+}
+
 async function alertAction(id, action) {
   await fetch(`${API}/api/alerts/${id}/${action}`, {method: 'POST'});
   loadAlerts();
 }
 
+// ------------------------------- upload / drag-drop -------------------------
+
+const uploadDropzone = document.getElementById('uploadDropzone');
+const videoFileInput = document.getElementById('videoFile');
+
+uploadDropzone.addEventListener('click', (e) => {
+  if (e.target.closest('.file-remove')) return;
+  videoFileInput.click();
+});
+uploadDropzone.addEventListener('dragover', (e) => { e.preventDefault(); uploadDropzone.classList.add('dragover'); });
+uploadDropzone.addEventListener('dragleave', () => uploadDropzone.classList.remove('dragover'));
+uploadDropzone.addEventListener('drop', (e) => {
+  e.preventDefault();
+  uploadDropzone.classList.remove('dragover');
+  if (e.dataTransfer.files.length) {
+    videoFileInput.files = e.dataTransfer.files;
+    updateFileChip();
+  }
+});
+videoFileInput.addEventListener('change', updateFileChip);
+
+function updateFileChip() {
+  const f = videoFileInput.files[0];
+  const chip = document.getElementById('uploadFileChip');
+  const inner = document.getElementById('dropzoneInner');
+  if (!f) { chip.style.display = 'none'; inner.style.display = 'flex'; return; }
+  inner.style.display = 'none';
+  chip.style.display = 'flex';
+  chip.innerHTML = `${ICONS.FILE}<span>${f.name}</span><span class="file-size">${(f.size / (1024*1024)).toFixed(1)} MB</span><button class="file-remove" title="Remove" onclick="event.stopPropagation(); clearFile();">✕</button>`;
+}
+
+function clearFile() {
+  videoFileInput.value = '';
+  updateFileChip();
+}
+
 async function uploadVideo() {
-  const fileInput = document.getElementById('videoFile');
   const zone = document.getElementById('uploadZone').value;
   const inputMode = document.getElementById('uploadInputMode').value;
-  if (!fileInput.files.length) { alert('Choose a video file first.'); return; }
-  const fd = new FormData();
-  fd.append('file', fileInput.files[0]);
-  const r = await fetch(`${API}/api/upload?zone_id=${encodeURIComponent(zone)}&input_mode=${encodeURIComponent(inputMode)}`, {method: 'POST', body: fd});
-  const data = await r.json();
-  document.getElementById('uploadProgress').innerHTML = `<p class="subtitle">Processing job ${data.job_id}…</p>`;
-  pollJob(data.job_id);
+  if (!videoFileInput.files.length) { alert('Choose a video file first.'); return; }
+  const btn = document.getElementById('analyzeBtn');
+  const originalHTML = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner" style="border-top-color:var(--accent-bright);"></span> Uploading…';
+  document.getElementById('uploadReport').innerHTML = '';
+  try {
+    const fd = new FormData();
+    fd.append('file', videoFileInput.files[0]);
+    const r = await fetch(`${API}/api/upload?zone_id=${encodeURIComponent(zone)}&input_mode=${encodeURIComponent(inputMode)}`, {method: 'POST', body: fd});
+    const data = await r.json();
+    document.getElementById('uploadProgress').innerHTML = progressHTML(0, 'queued');
+    pollJob(data.job_id);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = originalHTML;
+  }
+}
+
+function progressHTML(pct, status, extraBanner) {
+  const indeterminate = pct == null;
+  const barClass = indeterminate ? 'progress-bar indeterminate' : 'progress-bar';
+  const width = indeterminate ? '' : `width:${pct}%`;
+  return `<div class="progress-wrap"><div class="${barClass}" style="${width}"></div></div>
+          <p class="subtitle" style="margin:6px 0 0;">Status: ${status}${indeterminate ? '' : ` (${pct}%)`}</p>
+          ${extraBanner || ''}`;
 }
 
 function inputClassificationBadges(ic) {
@@ -677,9 +1191,8 @@ function inputClassificationBadges(ic) {
 async function pollJob(jobId) {
   const r = await fetch(`${API}/api/jobs/${jobId}`);
   const job = await r.json();
-  const pct = job.progress != null ? ` (${job.progress}%)` : '';
   document.getElementById('uploadProgress').innerHTML =
-    `<p class="subtitle">Status: ${job.status}${pct}</p>${inputClassificationBadges(job.input_classification)}`;
+    progressHTML(job.progress, job.status, inputClassificationBadges(job.input_classification));
   if (job.status === 'done') {
     const rep = job.report;
     const inputCounts = Object.entries(rep.input_type_counts || {}).map(([k,v]) => `${k}: ${v}`).join(' · ') || '—';
@@ -691,7 +1204,7 @@ async function pollJob(jobId) {
         <div class="card"><div class="label">Tracks</div><div class="big">${rep.track_summaries.length}</div></div>
       </div>
       <div class="panel">
-        <p class="panel-title">${ICONS.CPU} Input type samples observed</p>
+        <p class="panel-title"><span class="t">${ICONS.CPU} Input type samples observed</span></p>
         <p class="subtitle" style="margin:0;">${inputCounts}</p>
       </div>
       <p><a class="action" style="display:inline-flex;text-decoration:none;" href="${API}/api/jobs/${jobId}/report.csv">Download CSV report</a>
@@ -703,6 +1216,8 @@ async function pollJob(jobId) {
     setTimeout(() => pollJob(jobId), 1000);
   }
 }
+
+// ------------------------------- blind spots ---------------------------------
 
 function wsURL(path) {
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -717,10 +1232,20 @@ function renderBlindSpotGrid(elId, summary) {
   // cells come row-major from the API; render in that order so the grid
   // matches the camera's actual layout (top-left = first cell).
   const sorted = [...summary.cells].sort((a, b) => (a.row - b.row) || (a.col - b.col));
+  const tip = document.getElementById('bsTip');
   sorted.forEach(c => {
     const div = document.createElement('div');
     div.className = `bs-cell ${c.level}`;
-    div.title = c.reasons.join('; ');
+    const text = `${c.level.toUpperCase()} confidence — ${c.reasons.join('; ') || 'no notes'}`;
+    div.addEventListener('mouseenter', (e) => {
+      tip.textContent = text;
+      tip.style.display = 'block';
+    });
+    div.addEventListener('mousemove', (e) => {
+      tip.style.left = (e.clientX + 14) + 'px';
+      tip.style.top = (e.clientY + 14) + 'px';
+    });
+    div.addEventListener('mouseleave', () => { tip.style.display = 'none'; });
     el.appendChild(div);
   });
 }
@@ -731,6 +1256,111 @@ async function loadLiveBlindSpots(zoneId) {
     if (!r.ok) { document.getElementById('liveBlindSpotGrid').innerHTML = '<p class="subtitle" style="margin:0;">No coverage data yet for this zone.</p>'; return; }
     renderBlindSpotGrid('liveBlindSpotGrid', await r.json());
   } catch (e) { /* backend unreachable */ }
+}
+
+// ------------------------------- live surveillance ----------------------------
+
+function setLiveButtons(active) {
+  document.getElementById('startLiveBtn').disabled = active;
+  document.getElementById('stopLiveBtn').disabled = !active;
+  document.getElementById('liveNavDot').style.display = active ? 'block' : 'none';
+  document.getElementById('liveHud').style.display = active ? 'flex' : 'none';
+  if (!active) {
+    document.getElementById('canvasWrap').classList.remove('alert-high');
+    liveFpsSmoothed = null; liveLastFrameTime = null;
+    activeLiveZone = null;
+    if (liveViewMode === 'grid') renderCamGrid();
+  }
+}
+
+// ---- Grid view: all configured zones as tiles, Irisity-style (timestamp +
+// location overlay, colored severity edge, bottom detection line). Only the
+// zone actually driven by startLive() gets a real frame -- everything else
+// shows that zone's last known status rather than a fabricated camera. ----
+
+function zoneAlertLevel(zoneId) {
+  const a = lastAlerts.find(x => x.zone_id === zoneId);
+  return a ? a.level : null;
+}
+
+document.querySelectorAll('#liveViewToggle .chip').forEach(chip => {
+  chip.addEventListener('click', () => {
+    liveViewMode = chip.dataset.view;
+    document.querySelectorAll('#liveViewToggle .chip').forEach(c => c.classList.remove('active'));
+    chip.classList.add('active');
+    document.getElementById('liveSingleView').style.display = liveViewMode === 'single' ? 'block' : 'none';
+    document.getElementById('liveGridView').style.display = liveViewMode === 'grid' ? 'block' : 'none';
+    if (liveViewMode === 'grid') renderCamGrid();
+  });
+});
+
+function renderCamGrid() {
+  const grid = document.getElementById('camGrid');
+  if (!zonesCache.length) {
+    grid.innerHTML = `<p class="subtitle" style="margin:0;">No zones configured yet.</p>`;
+    return;
+  }
+  grid.innerHTML = zonesCache.map(z => {
+    const isLive = z.id === activeLiveZone;
+    const level = zoneAlertLevel(z.id);
+    const levelClass = isLive ? '' : (level ? `level-${level}` : '');
+    const bottomText = isLive
+      ? `<strong>${z.id}</strong> · <span id="camStatus-${cssId(z.id)}">connecting…</span>`
+      : `<strong>${z.id}</strong> · ${level ? `most recent: ${level} alert` : (z.status || 'idle')}`;
+    const bottomIcon = isLive ? '<span class="cam-live-dot"></span>' : ICONS.CPU;
+    return `
+      <div class="cam-tile ${levelClass}" id="camTile-${cssId(z.id)}">
+        <div class="cam-tile-top">
+          <span id="camClock-${cssId(z.id)}">--:--:--</span>
+        </div>
+        ${isLive
+          ? `<canvas id="camCanvas-${cssId(z.id)}" width="320" height="240"></canvas>`
+          : `<div class="cam-placeholder">${ICONS.CPU}<div>No live feed assigned —<br>${z.source_label || 'awaiting a camera'}</div></div>`}
+        <div class="cam-tile-bottom">${bottomIcon}${bottomText}</div>
+      </div>
+    `;
+  }).join('');
+  zonesCache.forEach(z => tickCamClock(z.id));
+}
+
+function cssId(zoneId) { return zoneId.replace(/[^a-zA-Z0-9]/g, '_'); }
+
+function refreshIdleCamBorders() {
+  zonesCache.forEach(z => {
+    if (z.id === activeLiveZone) return; // leave the live tile's canvas alone
+    const tile = document.getElementById(`camTile-${cssId(z.id)}`);
+    if (!tile) return;
+    const level = zoneAlertLevel(z.id);
+    tile.classList.remove('level-HIGH', 'level-MEDIUM', 'level-LOW');
+    if (level) tile.classList.add(`level-${level}`);
+    const bottom = tile.querySelector('.cam-tile-bottom');
+    if (bottom) bottom.innerHTML = `${ICONS.CPU}<strong>${z.id}</strong> · ${level ? `most recent: ${level} alert` : (z.status || 'idle')}`;
+    tickCamClock(z.id);
+  });
+}
+
+function tickCamClock(zoneId) {
+  const el = document.getElementById(`camClock-${cssId(zoneId)}`);
+  if (el) el.textContent = new Date().toLocaleTimeString();
+}
+
+function updateCamTile(zoneId, data) {
+  const tile = document.getElementById(`camTile-${cssId(zoneId)}`);
+  if (!tile) return; // grid not currently rendered -- fine, nothing to update
+  const hasHigh = (data.alerts || []).some(a => a.level === 'HIGH');
+  const hasMedium = (data.alerts || []).some(a => a.level === 'MEDIUM');
+  tile.classList.remove('level-HIGH', 'level-MEDIUM', 'level-LOW');
+  tile.classList.add(hasHigh ? 'level-HIGH' : hasMedium ? 'level-MEDIUM' : 'level-LOW');
+  tickCamClock(zoneId);
+  const statusEl = document.getElementById(`camStatus-${cssId(zoneId)}`);
+  if (statusEl) statusEl.textContent = `${data.category || 'analyzing'} — ${data.person_count} person${data.person_count === 1 ? '' : 's'}`;
+  const canvas = document.getElementById(`camCanvas-${cssId(zoneId)}`);
+  if (canvas && data.annotated_frame) {
+    const ctx = canvas.getContext('2d');
+    const img = new Image();
+    img.onload = () => ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    img.src = data.annotated_frame;
+  }
 }
 
 async function startLive() {
@@ -744,9 +1374,13 @@ async function startLive() {
     return;
   }
   video.srcObject = liveStream;
+  activeLiveZone = zone;
+  setLiveButtons(true);
+  if (liveViewMode === 'grid') renderCamGrid();
   liveWS = new WebSocket(wsURL('/ws/live/' + encodeURIComponent(zone)));
   const canvas = document.getElementById('outputCanvas');
   const ctx = canvas.getContext('2d');
+  const canvasWrap = document.getElementById('canvasWrap');
 
   liveWS.onopen = () => log('liveLog', 'connected to ' + zone);
   liveWS.onmessage = (ev) => {
@@ -754,13 +1388,29 @@ async function startLive() {
     if (data.error) { log('liveLog', 'error: ' + data.error); return; }
     log('liveLog', `#${data.frame_index} ${data.category} persons=${data.person_count} alerts=${data.alerts.length}`);
     document.getElementById('liveInputBadges').innerHTML = inputClassificationBadges(data.input_classification);
+
+    const now = performance.now();
+    if (liveLastFrameTime != null) {
+      const inst = 1000 / (now - liveLastFrameTime);
+      liveFpsSmoothed = liveFpsSmoothed == null ? inst : liveFpsSmoothed * 0.8 + inst * 0.2;
+      document.getElementById('hudFps').textContent = liveFpsSmoothed.toFixed(1) + ' fps';
+    }
+    liveLastFrameTime = now;
+    document.getElementById('hudPersons').textContent = `${data.person_count} person${data.person_count === 1 ? '' : 's'}`;
+    document.getElementById('hudCategory').textContent = data.category || '--';
+    const hasHigh = (data.alerts || []).some(a => a.level === 'HIGH');
+    canvasWrap.classList.toggle('alert-high', hasHigh);
+    if (hasHigh) toast('HIGH', `HIGH alert — ${zone}`, (data.alerts.find(a => a.level === 'HIGH') || {}).reason || 'Threat detected');
+
     if (data.annotated_frame) {
       const img = new Image();
       img.onload = () => ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
       img.src = data.annotated_frame;
     }
+    updateCamTile(zone, data);
   };
   liveWS.onerror = () => log('liveLog', 'websocket error');
+  liveWS.onclose = () => setLiveButtons(false);
 
   const sendCanvas = document.createElement('canvas');
   sendCanvas.width = 640; sendCanvas.height = 480;
@@ -781,7 +1431,22 @@ function stopLive() {
   if (liveBlindSpotInterval) clearInterval(liveBlindSpotInterval);
   if (liveWS) liveWS.close();
   if (liveStream) liveStream.getTracks().forEach(t => t.stop());
+  liveWS = null; liveStream = null;
+  setLiveButtons(false);
   log('liveLog', 'stopped');
+}
+
+// ------------------------------- gestures -------------------------------------
+
+const GESTURE_ICON_SWAP = {
+  FIST_HELD: '<path d="M6 12a6 6 0 1112 0 6 6 0 01-12 0z"/>',
+  DISTRESS_WAVE: '<path d="M4 15c3-6 6-9 8-9s5 3 8 9"/>',
+  BOTH_HANDS_RAISED: '<path d="M6 20V9M6 9L3 6M6 9l3-3M18 20V9m0 0l-3-3m3 3l3-3"/>',
+};
+
+function setGestureButtons(active) {
+  document.getElementById('startGestureBtn').disabled = active;
+  document.getElementById('stopGestureBtn').disabled = !active;
 }
 
 async function startGestures() {
@@ -791,13 +1456,34 @@ async function startGestures() {
     log('gestureLog', 'Could not access webcam: ' + e.message);
     return;
   }
+  setGestureButtons(true);
+  document.getElementById('gestureName').textContent = 'Watching for gestures…';
   gestureWS = new WebSocket(wsURL('/ws/gestures'));
   gestureWS.onmessage = (ev) => {
     const data = JSON.parse(ev.data);
     if (data.error) { log('gestureLog', 'error: ' + data.error); return; }
     const tag = data.is_danger ? ' [DANGER SIGNAL]' : '';
     log('gestureLog', `${data.gesture} (${data.confidence.toFixed(2)}) -> ${data.action || 'alert #' + data.alert_id}${tag}`);
+
+    const nameEl = document.getElementById('gestureName');
+    const meterEl = document.getElementById('gestureMeterFill');
+    const iconWrap = document.getElementById('gestureIconWrap');
+    nameEl.textContent = data.gesture.replace(/_/g, ' ');
+    nameEl.classList.toggle('danger', !!data.is_danger);
+    meterEl.style.width = Math.round((data.confidence || 0) * 100) + '%';
+    meterEl.classList.toggle('danger', !!data.is_danger);
+    iconWrap.classList.toggle('danger', !!data.is_danger);
+
+    const history = document.getElementById('gestureHistory');
+    const chip = document.createElement('span');
+    chip.className = 'badge' + (data.is_danger ? ' accent' : '');
+    chip.textContent = `${data.gesture} ${Math.round((data.confidence || 0) * 100)}%`;
+    history.prepend(chip);
+    while (history.children.length > 8) history.removeChild(history.lastChild);
+
+    if (data.is_danger) toast('HIGH', 'Danger signal detected', `${data.gesture} -> alert #${data.alert_id || '?'}`);
   };
+  gestureWS.onclose = () => setGestureButtons(false);
   const sendCanvas = document.createElement('canvas');
   sendCanvas.width = 480; sendCanvas.height = 360;
   const sendCtx = sendCanvas.getContext('2d');
@@ -815,8 +1501,16 @@ function stopGestures() {
   if (gestureInterval) clearInterval(gestureInterval);
   if (gestureWS) gestureWS.close();
   if (gestureStream) gestureStream.getTracks().forEach(t => t.stop());
+  gestureWS = null; gestureStream = null;
+  setGestureButtons(false);
+  document.getElementById('gestureName').textContent = 'Waiting for input…';
+  document.getElementById('gestureName').classList.remove('danger');
+  document.getElementById('gestureMeterFill').style.width = '0%';
+  document.getElementById('gestureIconWrap').classList.remove('danger');
   log('gestureLog', 'stopped');
 }
+
+// ------------------------------- misc -----------------------------------------
 
 function log(elId, msg) {
   const el = document.getElementById(elId);

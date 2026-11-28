@@ -23,3 +23,11 @@ venv/
 # set is kept intentionally as a worked example, everything else is not.
 tests/ground_truth/*/frames/
 !tests/ground_truth/vtest_demo/frames/
+
+# Seeded, server-mutated login credentials file. modules/auth.py creates
+# this automatically on first run with known default accounts (see the
+# Login table in README.md) if it doesn't exist -- tracking it in git is
+# actively harmful for a fresh clone: it freezes whatever password/
+# must-change-password state the last person who ran the server locally
+# left it in, instead of the documented pristine defaults.
+users.json
