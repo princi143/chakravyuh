@@ -462,21 +462,41 @@ if __name__ == "__main__":
     if not cap.isOpened():
         print("No webcam available on this machine -- cannot self-test live.")
     else:
+        # requirements.txt pins opencv-python-headless (the FastAPI server never
+        # needs a GUI window), but that build has no cv2.imshow support. The
+        # real app doesn't need it either -- the browser renders the webcam
+        # feed, not OpenCV -- so this is only cosmetic for this standalone
+        # debug script. Fall back to a printout-only loop if imshow errors.
+        display_available = True
         print("Webcam opened. Try each pose in the module docstring. Hold a fist")
         print("for ~1s to trigger FIST_HELD (danger), or wave rapidly side-to-side")
-        print("for DISTRESS_WAVE (danger). Press 'q' to quit.")
-        while True:
-            ok, frame = cap.read()
-            if not ok:
-                break
-            rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-            event, landmarks = recognizer.process(rgb)
-            if event:
-                tag = " *** DANGER ***" if event.is_danger else ""
-                print(event.gesture.value, round(event.confidence, 2), tag)
-            cv2.imshow("gesture self-test", frame)
-            if cv2.waitKey(1) & 0xFF == ord("q"):
-                break
+        print("for DISTRESS_WAVE (danger). Press 'q' to quit (or Ctrl+C if no preview window appears).")
+        try:
+            while True:
+                ok, frame = cap.read()
+                if not ok:
+                    break
+                rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+                event, landmarks = recognizer.process(rgb)
+                if event:
+                    tag = " *** DANGER ***" if event.is_danger else ""
+                    print(event.gesture.value, round(event.confidence, 2), tag)
+                if display_available:
+                    try:
+                        cv2.imshow("gesture self-test", frame)
+                        if cv2.waitKey(1) & 0xFF == ord("q"):
+                            break
+                    except cv2.error:
+                        display_available = False
+                        print(
+                            "(No GUI support in this OpenCV build -- continuing "
+                            "without a preview window. Recognized gestures still "
+                            "print above. Press Ctrl+C to stop, or "
+                            "'pip install opencv-python' for a live preview.)"
+                        )
+        except KeyboardInterrupt:
+            print("Stopped.")
         cap.release()
-        cv2.destroyAllWindows()
+        if display_available:
+            cv2.destroyAllWindows()
     recognizer.close()
