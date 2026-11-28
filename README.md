@@ -3,14 +3,17 @@
 A real (not simulated) backend: YOLOv8n person detection, ByteTrack persistent
 tracking, frame-diff + optical-flow background-motion analysis, an explainable
 threat-alert engine, Blind-Spot Intelligence (per-region coverage-confidence
-mapping, with automatic threshold-crossing security-log alerts), officer/
-commander auth with forced first-login password change and software-tamper
-escalation, a two-tier config-change approval workflow (commander sign-off for
-high-impact settings), a 17-gesture defense hand-signal vocabulary (including
-a two-hand "request assistance" signal), multi-zone management, verified
-offline operation, and measured environmental-robustness results — served via
-FastAPI with a built-in web UI (graphite / ivory / copper / olive / steel
-theme).
+mapping, with automatic threshold-crossing security-log alerts), multi-modal
+footage input classification (heuristic daylight/night-vision/low-light
+detection, with thermal always flagged as an unsupported pipeline rather than
+silently guessed at), officer/commander auth with forced first-login password
+change and software-tamper escalation, a two-tier config-change approval
+workflow (commander sign-off for high-impact settings), a 17-gesture defense
+hand-signal vocabulary (including a two-hand "request assistance" signal),
+multi-zone management, verified offline operation, and measured
+environmental-robustness results — served via FastAPI with a redesigned,
+built-in web UI (graphite / ivory / copper / olive / steel command-center
+theme, no CDN dependencies so it stays usable offline).
 
 ## What this is, honestly
 
@@ -97,6 +100,8 @@ rejection).
 | **Offline operation** | **Tested** — full server (auth, upload, detection, tracking, alerts, report generation) run end-to-end with network access forcibly blocked; Ultralytics' default telemetry/sync explicitly disabled so no outbound attempt is made at all, not just failed fast |
 | **Environmental robustness** (rain/fog/low-light/shadow/noise) | **Measured, not claimed** — see "Environmental robustness results" below |
 | **Precision/recall/F1 ground-truth framework** | **Scaffold built and smoke-tested**; a tiny 2-frame hand-labeled demo runs end-to-end (see "Precision/recall" below) — real project-wide numbers are pending a larger annotation pass, explicitly not claimed here |
+| **Multi-modal footage input classification** (daylight RGB / night-vision / low-light / indeterminate grayscale, heuristic) | **Tested** — 10 synthetic-frame unit tests (`tests/test_input_classifier.py`) covering every branch plus the thermal-caveat rule, a real-footage sanity check (`footage/vtest.avi` and `footage/synthetic_blindspot.mp4` both correctly auto-detected as daylight RGB), and end-to-end verification via the live server (auto mode and operator-forced `thermal` mode both confirmed through `/api/upload` → job report, with the thermal case's "unsupported pipeline" banner confirmed burned into the actual annotated output frame, not just the JSON) |
+| Thermal input handling | **Deliberately never auto-detected** (see "Multi-modal footage intelligence" below for why) — operator-selectable, and always returns `pipeline_supported: false` with the required `THERMAL INPUT NOT SUPPORTED BY THE CURRENT MODEL.` message, both in the API response and burned into the annotated frame |
 | Gesture recognition (17 poses/motions, incl. 3 danger/assistance signals) | **Classification logic unit-tested only** (synthetic landmarks, 15/15 pose + two-hand checks) — needs real webcam verification, see above |
 | Multi-zone isolation | **Tested** — two zones processed concurrently, independent correct reports |
 | Video upload end-to-end (API) | **Tested** — upload → background job → poll → CSV + annotated MP4 |
@@ -140,6 +145,50 @@ confirmed a `degraded` event with the correct zone, fraction, and frame
 number — that clip never recovers within its runtime, so the `recovered`
 path there is unverified against real footage, only against the synthetic
 unit test above.
+
+## Multi-modal footage intelligence
+
+`modules/input_classifier.py` classifies the VISUAL FORMAT of incoming
+footage -- standard daylight RGB, green-tinted night-vision, dim-but-colored
+low-light RGB, or indeterminate grayscale -- from real, measurable pixel
+statistics (HSV saturation/value and per-channel color balance), smoothed
+over a short majority-vote window so a single noisy frame can't flip the
+displayed label. It runs on both the upload path and the live-webcam path
+(same `resolve_pipeline()` function decides what either path is allowed to
+claim, so they can never disagree), and the result -- detected type,
+confidence, plain-language reason, and which pipeline is actually running --
+is surfaced via `/api/input-modes`, in every `/ws/live` message and upload
+job record, and burned directly into the annotated video output, not just
+the JSON.
+
+**Why thermal is never auto-detected:** a thermal/IR camera's output is a
+false-color (or grayscale) palette applied to a heat map, not a pixel-stat
+signature reliably distinguishable from, say, a warm sunset or a heavily
+color-graded night-vision feed. Guessing "thermal" from color statistics
+risks exactly the failure this project's brief explicitly warns against:
+silently running ordinary RGB through the visible-light human-detection
+model and reporting it as validated thermal detection. So thermal is
+**operator-selected only** (`input_mode=thermal`), and selecting it always
+returns `pipeline_supported: false` with the required
+`THERMAL INPUT NOT SUPPORTED BY THE CURRENT MODEL.` message -- the frame is
+still run through the standard YOLO model so the feed isn't blacked out, but
+every surface (API, live UI, and the annotated video itself, via a red banner
+burned into the frame) says plainly that the result isn't meaningful for
+thermal imagery. Verified end-to-end: uploading `vtest.avi` with
+`input_mode=thermal` through the real server produced a job report carrying
+`pipeline_supported: false` and an annotated output video with the banner
+genuinely rendered on every frame (confirmed by extracting and viewing a
+frame, not just checking the code path).
+
+**Honesty note on the night-vision/low-light heuristic:** this is a
+per-frame pixel-statistics heuristic, not a trained classifier -- it can be
+fooled by unusual real-world lighting (e.g. a frame dominated by a large
+green object could register as night-vision-shaped on its own; the
+majority-vote smoothing window reduces single-frame false flips but doesn't
+eliminate scene-content false positives). `DetectedInputType.UNCERTAIN` and
+`GRAYSCALE_UNKNOWN` exist specifically so the system says "ask the operator"
+rather than forcing a confident-sounding guess when the signal is genuinely
+ambiguous.
 
 ## Environmental robustness results
 
@@ -309,6 +358,11 @@ single-hand demo uses.
   first login (`must_change_password`); this is intentional, not a bug, but
   means a fresh checkout needs that one extra step before the dashboard is
   reachable — see "Login" above.
+- `.gitignore`'s pattern for ignoring uploaded raw footage only matched
+  `.mp4`, even though `config.SUPPORTED_VIDEO_EXT` also accepts `.avi`,
+  `.mov`, and `.mkv` — caught when manually testing the upload endpoint left
+  stray `.avi` files showing up as untracked in `git status`. Extended to
+  cover every supported extension.
 
 ## Honest scope note
 
@@ -337,6 +391,7 @@ CHAKRAVYUH/
         movement_analysis.py     # human vs background movement classification
         threat_assessment.py     # explainable alert engine + manual (gesture) alerts
         blind_spot.py            # coverage-confidence grid + threshold auto-alerting
+        input_classifier.py      # multi-modal footage classification (daylight/night-vision/low-light); thermal is operator-selected only, never auto-detected
         gesture_recognition.py   # 17-gesture defense hand-signal recognizer (incl. 2-hand)
         auth.py                  # login, sessions, password change, software-integrity monitoring
         zone_manager.py          # multi-zone bookkeeping
@@ -348,6 +403,7 @@ CHAKRAVYUH/
         track_stability_check.py       # track-ID fragmentation comparison
         test_gesture_classification.py # synthetic-landmark unit tests for all 17 gestures
         test_blind_spot_alert.py       # synthetic hysteresis test for coverage auto-alerting
+        test_input_classifier.py       # synthetic-frame tests for every input-type branch + the thermal-caveat rule
         ground_truth_annotation.py     # samples frames + writes a precision/recall annotation template
         score_against_ground_truth.py  # scores HumanDetector against labeled ground truth (IoU matching)
         ground_truth/vtest_demo/       # tiny 2-frame worked example of the above
@@ -369,5 +425,14 @@ signals trigger reliably, before relying on `/ws/gestures` for a demo.
 
 The polished `chakravyuh-d9tepngd.manus.space` site is a separate,
 fully client-side simulated demo with no backend hook and no available
-source. `static/index.html` here is a new UI, in the requested
-graphite/ivory/copper/olive/steel theme, wired to this real backend.
+source. `static/index.html` here is this project's real UI, wired to this
+real backend, in the graphite/ivory/copper/olive/steel theme. It was
+redesigned for a more premium command-center look (inline SVG icon set, no
+icon font or CDN so it stays usable with no internet access, subtle
+transitions, a Coverage Reliability panel showing the Blind-Spot Intelligence
+grid live on the Live Surveillance tab, an Alerts-by-Level chart drawn with
+plain `<canvas>` rather than a charting library, and input-type selectors +
+detected-type badges on the Upload and Live tabs) while keeping everything in
+one dependency-free HTML file, consistent with the project's verified offline
+operation -- adding a CDN font, icon set, or charting library would have
+silently broken that guarantee, so none of the new UI uses one.

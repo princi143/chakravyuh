@@ -116,6 +116,22 @@ GESTURE_BOTH_HANDS_RAISED_Y_MAX = 0.45
 # in-transit can't trigger it).
 GESTURE_BOTH_HANDS_HOLD_FRAMES = 10
 
+# --- Multi-modal footage intelligence ---
+# Heuristic classification of a frame's VISUAL FORMAT (daylight RGB /
+# night-vision-tinted / dim RGB / indeterminate grayscale) from real pixel
+# statistics -- see modules/input_classifier.py for the full rationale,
+# including why thermal is never auto-detected (operator-selected only, and
+# always flagged unsupported -- no thermal pipeline exists in this build).
+INPUT_CLASSIFIER_SAMPLE_EVERY_N_FRAMES = 10   # classifying every frame is wasted CPU -- lighting doesn't change that fast
+INPUT_CLASSIFIER_SMOOTHING_WINDOW = 8         # majority-vote window (in samples, not frames) to stop label flicker on borderline footage
+NIGHT_VISION_CHANNEL_BALANCE_MAX = 12.0       # |mean(R) - mean(B)| must be at/below this -- true NVG carries no R/B color info
+NIGHT_VISION_GREEN_DOMINANCE_MIN = 20.0       # mean(G) must exceed max(R,B) by at least this much
+GRAYSCALE_SATURATION_MAX = 18.0               # HSV mean saturation (0-255) at/below this with no green tint = indeterminate grayscale
+LOW_LIGHT_BRIGHTNESS_MAX = 60.0               # HSV mean value (0-255) at/below this (and not night-vision-shaped) = dim RGB
+DAYLIGHT_SATURATION_MIN = 25.0                # HSV mean saturation at/above this = normal daylight color
+THERMAL_PIPELINE_AVAILABLE = False            # no validated thermal-detection pipeline exists in this build -- see modules/input_classifier.py resolve_pipeline()
+SUPPORTED_INPUT_MODES = ["auto", "daylight_rgb", "night_vision", "mountain_border", "thermal"]
+
 # --- Zones ---
 DEFAULT_ZONES = ["Zone Alpha", "Zone Bravo", "Zone Charlie"]
 

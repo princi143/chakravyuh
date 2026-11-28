@@ -6,103 +6,233 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <style>
   :root {
-    /* Palette: graphite / ivory / copper / olive / steel */
-    --graphite: #1b1a18;
-    --graphite-light: #27251f;
+    /* Palette: graphite / ivory / copper / olive / steel -- the project's
+       established brand theme (kept intentionally; this redesign refines
+       execution within it rather than swapping to a generic neon scheme). */
+    --graphite: #141312;
+    --graphite-light: #1d1b18;
+    --graphite-raised: #242220;
     --ivory: #f2ecd9;
     --copper: #c1793f;
+    --copper-bright: #e0924f;
     --copper-deep: #8a4f24;
-    --olive: #76772f;
+    --olive: #8a8b3d;
     --olive-deep: #4f5020;
-    --steel: #6d7a82;
+    --steel: #8b98a1;
     --steel-deep: #3f484d;
 
     --bg: var(--graphite);
     --panel: var(--graphite-light);
-    --panel-border: #4a473e;
+    --panel-raised: var(--graphite-raised);
+    --panel-border: #39352c;
+    --panel-border-soft: #2a2822;
     --text: var(--ivory);
-    --muted: #a69c87;
+    --muted: #9c927c;
+    --muted-dim: #6b6454;
     --accent: var(--copper);
-    --accent-cyan: var(--steel);
-    --warn: var(--olive);
-    --danger: var(--copper-deep);
+    --accent-bright: var(--copper-bright);
+    --accent-steel: var(--steel);
+
+    /* Functional status colors -- distinct from the brand accents above so a
+       threat-level pill is never confused with ordinary UI chrome. Used
+       sparingly, per the brief's own "avoid excessive neon / glowing
+       borders" guidance. */
+    --ok: #6f9e5c;
+    --ok-deep: #39431f;
+    --warn: #c99a3a;
+    --warn-deep: #4f3f17;
+    --danger: #b85c4a;
+    --danger-deep: #4a241c;
+    --danger-bright: #e0725a;
+
+    --radius-sm: 4px;
+    --radius-md: 8px;
+    --radius-lg: 14px;
+    --shadow-soft: 0 1px 2px rgba(0,0,0,0.3), 0 1px 1px rgba(0,0,0,0.2);
+    --shadow-elevated: 0 8px 24px rgba(0,0,0,0.35), 0 2px 6px rgba(0,0,0,0.3);
+    --transition-fast: 120ms cubic-bezier(.4,0,.2,1);
+    --transition-base: 220ms cubic-bezier(.4,0,.2,1);
   }
   * { box-sizing: border-box; }
   body {
-    margin: 0; background: var(--bg); color: var(--text);
-    font-family: "Segoe UI", system-ui, sans-serif; font-size: 14px;
+    margin: 0; background:
+      radial-gradient(ellipse 1200px 600px at 50% -10%, rgba(193,121,63,0.06), transparent),
+      var(--bg);
+    color: var(--text);
+    font-family: "Segoe UI", -apple-system, system-ui, sans-serif; font-size: 14px;
+    -webkit-font-smoothing: antialiased;
   }
+  ::selection { background: var(--copper-deep); color: var(--ivory); }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--panel-border); border-radius: 6px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--muted-dim); }
+
+  svg.icon { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; vertical-align: -3px; }
+
   header {
     display: flex; align-items: center; justify-content: space-between;
-    padding: 14px 24px; border-bottom: 1px solid var(--panel-border);
+    padding: 14px 24px; border-bottom: 1px solid var(--panel-border-soft);
+    background: linear-gradient(180deg, rgba(0,0,0,0.12), transparent);
   }
-  header h1 { font-size: 18px; letter-spacing: 2px; margin: 0; color: var(--accent); }
-  header .status { color: var(--muted); font-size: 12px; }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand svg { width: 22px; height: 22px; color: var(--accent-bright); }
+  header h1 {
+    font-size: 17px; letter-spacing: 3px; margin: 0; color: var(--accent);
+    font-weight: 600; text-transform: uppercase;
+  }
+  header h1 small { display: block; font-size: 9px; letter-spacing: 2px; color: var(--muted-dim); font-weight: 400; text-transform: none; margin-top: 1px; }
+  header .status { color: var(--muted); font-size: 11.5px; display: flex; align-items: center; gap: 7px; letter-spacing: 0.3px; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted-dim); flex: none; }
+  .dot.online { background: var(--ok); box-shadow: 0 0 0 2px var(--ok-deep); animation: pulse 2.4s ease-in-out infinite; }
+  .dot.offline { background: var(--danger); box-shadow: 0 0 0 2px var(--danger-deep); }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.45; } }
+
   .layout { display: flex; min-height: calc(100vh - 56px); }
   nav {
-    width: 220px; border-right: 1px solid var(--panel-border);
-    padding: 16px 0;
+    width: 232px; border-right: 1px solid var(--panel-border-soft);
+    padding: 18px 12px; display: flex; flex-direction: column; gap: 2px;
   }
+  nav .nav-label { color: var(--muted-dim); font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; padding: 6px 12px 8px; }
   nav button {
-    display: block; width: 100%; text-align: left; padding: 10px 20px;
-    background: none; border: none; color: var(--muted); cursor: pointer;
-    font-size: 13px; letter-spacing: 0.5px;
+    display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
+    padding: 9px 12px; background: none; border: none; border-radius: var(--radius-md);
+    color: var(--muted); cursor: pointer; font-size: 13px; letter-spacing: 0.3px;
+    transition: background var(--transition-fast), color var(--transition-fast);
   }
-  nav button.active { color: var(--accent); background: var(--steel-deep); border-left: 2px solid var(--accent); }
-  main { flex: 1; padding: 24px; }
-  h2 { font-weight: 500; letter-spacing: 1px; color: var(--text); margin-top: 0; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px,1fr)); gap: 14px; margin-bottom: 20px; }
+  nav button:hover { background: var(--panel-raised); color: var(--text); }
+  nav button.active { color: var(--ivory); background: linear-gradient(90deg, var(--copper-deep), transparent); }
+  nav button.active svg { color: var(--accent-bright); }
+  main { flex: 1; padding: 26px 30px; max-width: 1180px; }
+  section { animation: fadein var(--transition-base) ease both; }
+  @keyframes fadein { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+  .page-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 18px; flex-wrap: wrap; gap: 8px; }
+  h2 { font-weight: 600; letter-spacing: 0.5px; color: var(--text); margin: 0; font-size: 18px; }
+  .subtitle { color: var(--muted); font-size: 12.5px; margin: 4px 0 0; max-width: 640px; line-height: 1.5; }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px,1fr)); gap: 14px; margin-bottom: 20px; }
   .card {
-    background: var(--panel); border: 1px solid var(--panel-border);
-    border-radius: 6px; padding: 16px;
+    background: linear-gradient(160deg, var(--panel-raised), var(--panel));
+    border: 1px solid var(--panel-border-soft); border-radius: var(--radius-lg);
+    padding: 16px 18px; box-shadow: var(--shadow-soft);
+    transition: border-color var(--transition-base), transform var(--transition-base);
   }
-  .card .big { font-size: 28px; color: var(--accent); }
-  .card .label { color: var(--muted); font-size: 11px; letter-spacing: 1px; text-transform: uppercase; }
-  video, canvas { width: 100%; max-width: 640px; background: #000; border-radius: 4px; border: 1px solid var(--panel-border); }
+  .card:hover { border-color: var(--panel-border); }
+  .card .label { color: var(--muted); font-size: 10.5px; letter-spacing: 1.3px; text-transform: uppercase; display: flex; align-items: center; gap: 6px; }
+  .card .label svg { color: var(--muted-dim); }
+  .card .big { font-size: 26px; color: var(--accent-bright); font-weight: 600; margin-top: 6px; letter-spacing: 0.3px; }
+  .card .foot { font-size: 11px; color: var(--muted-dim); margin-top: 4px; }
+
+  .panel {
+    background: var(--panel); border: 1px solid var(--panel-border-soft);
+    border-radius: var(--radius-lg); padding: 18px; margin-bottom: 18px;
+  }
+  .panel-title { font-size: 11.5px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--muted); margin: 0 0 12px; display: flex; align-items: center; gap: 7px; }
+
+  video, canvas.view { width: 100%; max-width: 560px; background: #000; border-radius: var(--radius-md); border: 1px solid var(--panel-border-soft); display: block; }
+
   button.action {
-    background: var(--accent); color: var(--graphite); border: none; border-radius: 4px;
-    padding: 8px 16px; cursor: pointer; font-weight: 600; letter-spacing: 0.5px;
+    display: inline-flex; align-items: center; gap: 7px;
+    background: linear-gradient(160deg, var(--copper-bright), var(--copper)); color: #221506; border: none;
+    border-radius: var(--radius-sm); padding: 9px 18px; cursor: pointer; font-weight: 600;
+    letter-spacing: 0.4px; font-size: 12.5px; box-shadow: var(--shadow-soft);
+    transition: filter var(--transition-fast), transform var(--transition-fast);
   }
-  button.action.secondary { background: var(--panel); color: var(--accent); border: 1px solid var(--accent); }
-  button.action.danger { background: var(--danger); color: var(--ivory); }
-  table { width: 100%; border-collapse: collapse; font-size: 12px; }
-  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--panel-border); }
-  th { color: var(--muted); font-weight: 400; text-transform: uppercase; font-size: 10px; letter-spacing: 1px; }
-  .pill { padding: 2px 8px; border-radius: 10px; font-size: 10px; letter-spacing: 1px; }
-  .pill.LOW { background: var(--steel-deep); color: #cfe0e6; }
-  .pill.MEDIUM { background: var(--olive-deep); color: #e3e6c2; }
-  .pill.HIGH { background: var(--copper-deep); color: #ffe6d2; }
-  input[type=file] { color: var(--muted); }
-  select { background: var(--panel); color: var(--text); border: 1px solid var(--panel-border); padding: 6px; border-radius: 4px; }
-  .log { font-family: monospace; font-size: 11px; color: var(--muted); max-height: 200px; overflow-y: auto; background: #121110; padding: 10px; border-radius: 4px; }
-  .warn-banner { background: var(--olive-deep); border: 1px solid var(--olive); color: #e3e6c2; padding: 8px 14px; border-radius: 4px; margin-bottom: 14px; font-size: 12px; }
+  button.action:hover { filter: brightness(1.08); }
+  button.action:active { transform: translateY(1px); }
+  button.action.secondary { background: var(--panel-raised); color: var(--accent-bright); border: 1px solid var(--panel-border); box-shadow: none; }
+  button.action.danger { background: linear-gradient(160deg, var(--danger-bright), var(--danger)); color: #2a0f09; }
+  button.action.ghost { background: transparent; color: var(--muted); border: 1px solid var(--panel-border); box-shadow: none; padding: 7px 12px; }
+  button.action:disabled { opacity: 0.45; cursor: not-allowed; filter: none; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--panel-border-soft); }
+  th { color: var(--muted-dim); font-weight: 600; text-transform: uppercase; font-size: 10px; letter-spacing: 1px; }
+  tbody tr { transition: background var(--transition-fast); }
+  tbody tr:hover { background: var(--panel-raised); }
+
+  .pill { padding: 3px 10px; border-radius: 20px; font-size: 10px; letter-spacing: 1px; font-weight: 600; display: inline-block; }
+  .pill.LOW { background: var(--steel-deep); color: #d6e2e7; }
+  .pill.MEDIUM { background: var(--warn-deep); color: #f2dca3; }
+  .pill.HIGH { background: var(--danger-deep); color: #ffd9cd; }
+  .pill.HIGH.flash { animation: flash-high 1.4s ease-in-out infinite; }
+  @keyframes flash-high { 0%,100% { box-shadow: 0 0 0 0 rgba(224,114,90,0); } 50% { box-shadow: 0 0 0 4px rgba(224,114,90,0.18); } }
+
+  input[type=file] { color: var(--muted); font-size: 12.5px; }
+  select {
+    background: var(--panel-raised); color: var(--text); border: 1px solid var(--panel-border);
+    padding: 8px 10px; border-radius: var(--radius-sm); font-size: 12.5px;
+  }
+  label.field-label { display: block; font-size: 10.5px; letter-spacing: 1px; text-transform: uppercase; color: var(--muted-dim); margin-bottom: 5px; }
+  .controls-row { display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 16px; }
+
+  .log {
+    font-family: "SFMono-Regular", Consolas, monospace; font-size: 11px; color: var(--muted);
+    max-height: 220px; overflow-y: auto; background: #0e0d0c; padding: 12px;
+    border-radius: var(--radius-md); border: 1px solid var(--panel-border-soft); line-height: 1.6;
+  }
+  .log div { border-bottom: 1px solid var(--panel-border-soft); padding: 2px 0; }
+  .log div:last-child { border-bottom: none; }
+
+  .banner { display: flex; gap: 10px; align-items: flex-start; padding: 11px 14px; border-radius: var(--radius-md); margin-bottom: 14px; font-size: 12px; line-height: 1.5; }
+  .banner svg { flex: none; margin-top: 1px; }
+  .banner.info { background: var(--steel-deep); border: 1px solid #556069; color: #d6e2e7; }
+  .banner.warn { background: var(--warn-deep); border: 1px solid #6b5420; color: #f2dca3; }
+  .banner.danger { background: var(--danger-deep); border: 1px solid #6e3123; color: #ffd9cd; }
+
+  .badge-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .badge { font-size: 11px; padding: 4px 10px; border-radius: 20px; background: var(--panel-raised); border: 1px solid var(--panel-border); color: var(--muted); display: inline-flex; align-items: center; gap: 5px; }
+  .badge.accent { color: var(--accent-bright); border-color: var(--copper-deep); }
+
+  .bs-grid { display: grid; gap: 2px; margin-top: 4px; border-radius: var(--radius-sm); overflow: hidden; }
+  .bs-cell { aspect-ratio: 4/3; cursor: default; transition: filter var(--transition-fast); }
+  .bs-cell:hover { filter: brightness(1.3); }
+  .bs-cell.high { background: #3b5a2c; }
+  .bs-cell.medium { background: #6b5420; }
+  .bs-cell.low { background: #6e3123; }
+  .bs-legend { display: flex; gap: 16px; margin-top: 10px; font-size: 11px; color: var(--muted); }
+  .bs-legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .bs-legend i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+
+  .chart-wrap { margin-top: 6px; }
+  .chart-wrap canvas { width: 100%; max-width: 420px; height: 140px; }
+
   #loginScreen, #changePwScreen {
-    position: fixed; inset: 0; background: var(--bg); display: flex;
-    align-items: center; justify-content: center; z-index: 100;
+    position: fixed; inset: 0;
+    background: radial-gradient(ellipse 900px 500px at 50% 30%, rgba(193,121,63,0.08), transparent), var(--bg);
+    display: flex; align-items: center; justify-content: center; z-index: 100;
   }
   #loginScreen .box, #changePwScreen .box {
-    background: var(--panel); border: 1px solid var(--panel-border); border-radius: 8px;
-    padding: 32px; width: 320px;
+    background: linear-gradient(160deg, var(--panel-raised), var(--panel));
+    border: 1px solid var(--panel-border); border-radius: var(--radius-lg);
+    padding: 36px; width: 340px; box-shadow: var(--shadow-elevated);
   }
-  #loginScreen h2, #changePwScreen h2 { color: var(--accent); margin-top: 0; letter-spacing: 1px; }
+  #loginScreen .brand-mark { display: flex; justify-content: center; margin-bottom: 14px; }
+  #loginScreen .brand-mark svg { width: 40px; height: 40px; color: var(--accent-bright); }
+  #loginScreen h2, #changePwScreen h2 { color: var(--accent-bright); margin: 0 0 4px; letter-spacing: 3px; text-align: center; font-size: 18px; }
+  #loginScreen .sub, #changePwScreen .sub { text-align: center; color: var(--muted); font-size: 11px; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 22px; }
   #loginScreen input, #changePwScreen input {
-    width: 100%; padding: 10px; margin-bottom: 10px; background: #121110;
-    border: 1px solid var(--panel-border); color: var(--text); border-radius: 4px;
+    width: 100%; padding: 11px 12px; margin-bottom: 10px; background: #0e0d0c;
+    border: 1px solid var(--panel-border); color: var(--text); border-radius: var(--radius-sm); font-size: 13px;
+    transition: border-color var(--transition-fast);
   }
-  #loginScreen .error, #changePwScreen .error { color: var(--danger); font-size: 12px; min-height: 16px; }
-  #loginScreen .hint { color: var(--muted); font-size: 11px; margin-top: 14px; line-height: 1.5; }
-  .role-badge { padding: 2px 8px; border-radius: 10px; font-size: 10px; letter-spacing: 1px; background: var(--steel-deep); color: #cfe0e6; margin-left: 8px; }
+  #loginScreen input:focus, #changePwScreen input:focus { outline: none; border-color: var(--copper); }
+  #loginScreen .error, #changePwScreen .error { color: var(--danger-bright); font-size: 11.5px; min-height: 16px; margin-top: 4px; }
+  #loginScreen .hint { color: var(--muted-dim); font-size: 10.5px; margin-top: 16px; line-height: 1.6; border-top: 1px solid var(--panel-border-soft); padding-top: 12px; }
+  .role-badge { padding: 2px 9px; border-radius: 20px; font-size: 9.5px; letter-spacing: 1px; text-transform: uppercase; background: var(--steel-deep); color: #d6e2e7; margin-left: 8px; font-weight: 600; }
 </style>
 </head>
 <body>
 
 <div id="loginScreen">
   <div class="box">
+    <div class="brand-mark"><svg class="icon" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg></div>
     <h2>CHAKRAVYUH</h2>
-    <p class="label">Authorized personnel only</p>
+    <p class="sub">Authorized personnel only</p>
     <input type="text" id="loginUser" placeholder="Username" autocomplete="username">
     <input type="password" id="loginPass" placeholder="Password" autocomplete="current-password">
-    <button class="action" style="width:100%" onclick="doLogin()">Sign In</button>
+    <button class="action" style="width:100%; justify-content:center;" onclick="doLogin()">Sign In</button>
     <div class="error" id="loginError"></div>
     <div class="hint">Demo accounts: officer1/officer123 (officer), commander/commander123 (commander). Change these before any real use.</div>
   </div>
@@ -110,100 +240,135 @@
 
 <div id="changePwScreen" style="display:none">
   <div class="box">
-    <h2>Change Password Required</h2>
-    <p class="label">This account is still using its seeded default password. Set a new one to continue.</p>
+    <h2>Change Password</h2>
+    <p class="sub">Required before first use</p>
     <input type="password" id="cpOld" placeholder="Current password" autocomplete="current-password">
     <input type="password" id="cpNew" placeholder="New password (min 8 characters)" autocomplete="new-password">
     <input type="password" id="cpNew2" placeholder="Confirm new password" autocomplete="new-password">
-    <button class="action" style="width:100%" onclick="doChangePassword()">Set New Password</button>
+    <button class="action" style="width:100%; justify-content:center;" onclick="doChangePassword()">Set New Password</button>
     <div class="error" id="cpError"></div>
   </div>
 </div>
 
 <div id="appRoot" style="display:none">
 <header>
-  <h1>CHAKRAVYUH</h1>
-  <div style="display:flex; align-items:center; gap:16px;">
-    <div class="status" id="healthStatus">checking backend…</div>
+  <div class="brand">
+    <svg class="icon" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg>
+    <h1>CHAKRAVYUH<small>Border Surveillance Intelligence</small></h1>
+  </div>
+  <div style="display:flex; align-items:center; gap:18px;">
+    <div class="status"><span class="dot" id="healthDot"></span><span id="healthStatus">checking backend…</span></div>
     <div id="userBadge"></div>
-    <button class="action secondary" onclick="doLogout()">Sign Out</button>
+    <button class="action ghost" onclick="doLogout()"><svg class="icon" viewBox="0 0 24 24"><path d="M9 4H5v16h4M16 8l4 4-4 4M20 12H9"/></svg> Sign Out</button>
   </div>
 </header>
 <div class="layout">
   <nav>
-    <button data-tab="dashboard" class="active">Command Center</button>
-    <button data-tab="upload">Video Analysis</button>
-    <button data-tab="live">Live Surveillance</button>
-    <button data-tab="zones">Zone Management</button>
-    <button data-tab="alerts">Alert History</button>
-    <button data-tab="gestures">Gesture Controls</button>
-    <button data-tab="security" id="securityNavBtn" style="display:none">Security Log</button>
+    <div class="nav-label">Operations</div>
+    <button data-tab="dashboard" class="active"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg> Command Center</button>
+    <button data-tab="upload"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18M3 15h18M8 5v4M8 15v4M16 5v4M16 15v4"/></svg> Video Analysis</button>
+    <button data-tab="live"><svg class="icon" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.2"/></svg> Live Surveillance</button>
+    <button data-tab="zones"><svg class="icon" viewBox="0 0 24 24"><path d="M9 4l-6 2v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg> Zone Management</button>
+    <button data-tab="alerts"><svg class="icon" viewBox="0 0 24 24"><path d="M6 10a6 6 0 1112 0c0 4 1.5 5.5 2 6H4c.5-.5 2-2 2-6z"/><path d="M9.5 19a2.5 2.5 0 005 0"/></svg> Alert History</button>
+    <button data-tab="gestures"><svg class="icon" viewBox="0 0 24 24"><path d="M8 11V5a1.5 1.5 0 013 0v5M11 10V4a1.5 1.5 0 013 0v6M14 10.5V6a1.5 1.5 0 013 0v7M8 11l-1.5-1.3A1.5 1.5 0 004 11l3 7h8l2-5c.5-1.2.5-2.6 0-3.5"/></svg> Gesture Controls</button>
+    <div class="nav-label" id="adminNavLabel" style="display:none">Oversight</div>
+    <button data-tab="security" id="securityNavBtn" style="display:none"><svg class="icon" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg> Security Log</button>
   </nav>
   <main>
 
     <section id="tab-dashboard">
-      <h2>Situational Overview</h2>
-      <div class="grid">
-        <div class="card"><div class="label">Model</div><div class="big" id="modelName">—</div></div>
-        <div class="card"><div class="label">Live Cameras</div><div class="big" id="liveCount">0</div></div>
-        <div class="card"><div class="label">Zones</div><div class="big" id="zoneCount">0</div></div>
-        <div class="card"><div class="label">Alerts (all time)</div><div class="big" id="alertCount">0</div></div>
+      <div class="page-head">
+        <div>
+          <h2>Situational Overview</h2>
+          <p class="subtitle">Live status across the detection pipeline, zones, and alert queue.</p>
+        </div>
       </div>
-      <div class="warn-banner">This is a real CPU-run YOLOv8n + ByteTrack pipeline, not a simulation. Expect modest FPS on CPU-only hardware. Gesture recognition and the live-webcam path require a machine with a camera and normal internet access (for the one-time hand-landmarker model download) — this was built and tested without either.</div>
+      <div class="grid">
+        <div class="card"><div class="label"><svg class="icon" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.5 4.5l2 2M17.5 17.5l2 2M19.5 4.5l-2 2M6.5 17.5l-2 2"/></svg> Model</div><div class="big" id="modelName">—</div><div class="foot">YOLOv8n + ByteTrack</div></div>
+        <div class="card"><div class="label"><svg class="icon" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.2"/></svg> Live Cameras</div><div class="big" id="liveCount">0</div><div class="foot">active sessions</div></div>
+        <div class="card"><div class="label"><svg class="icon" viewBox="0 0 24 24"><path d="M9 4l-6 2v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg> Zones</div><div class="big" id="zoneCount">0</div><div class="foot">configured</div></div>
+        <div class="card"><div class="label"><svg class="icon" viewBox="0 0 24 24"><path d="M6 10a6 6 0 1112 0c0 4 1.5 5.5 2 6H4c.5-.5 2-2 2-6z"/><path d="M9.5 19a2.5 2.5 0 005 0"/></svg> Alerts</div><div class="big" id="alertCount">0</div><div class="foot">all time</div></div>
+      </div>
+      <div class="banner info"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/></svg> <div>This is a real CPU-run YOLOv8n + ByteTrack pipeline, not a simulation. Expect modest FPS on CPU-only hardware. Gesture recognition and the live-webcam path need a machine with a camera and normal internet (for the one-time hand-landmarker download) — this was built and tested without either.</div></div>
+
+      <div class="panel">
+        <p class="panel-title"><svg class="icon" viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></svg> Alerts by Level</p>
+        <div class="chart-wrap"><canvas id="alertLevelChart" width="420" height="140"></canvas></div>
+      </div>
     </section>
 
     <section id="tab-upload" style="display:none">
-      <h2>Upload CCTV Footage</h2>
-      <p>
-        <input type="file" id="videoFile" accept=".mp4,.avi,.mov,.mkv">
-        <select id="uploadZone"></select>
-        <button class="action" onclick="uploadVideo()">Analyze</button>
-      </p>
+      <div class="page-head"><div><h2>Upload CCTV Footage</h2><p class="subtitle">Standard RGB, night-vision, or mountain-border daylight clips. Thermal is accepted but flagged unsupported — see Input Type below.</p></div></div>
+      <div class="controls-row">
+        <div><label class="field-label">Footage file</label><input type="file" id="videoFile" accept=".mp4,.avi,.mov,.mkv"></div>
+        <div><label class="field-label">Zone</label><select id="uploadZone"></select></div>
+        <div><label class="field-label">Input type</label><select id="uploadInputMode"></select></div>
+        <button class="action" onclick="uploadVideo()"><svg class="icon" viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></svg> Analyze</button>
+      </div>
+      <div id="uploadModeWarning"></div>
       <div id="uploadProgress"></div>
       <div id="uploadReport"></div>
     </section>
 
     <section id="tab-live" style="display:none">
-      <h2>Live Surveillance</h2>
-      <p>
-        <select id="liveZone"></select>
-        <button class="action" id="startLiveBtn" onclick="startLive()">Start Webcam</button>
-        <button class="action danger" onclick="stopLive()">Stop</button>
-      </p>
-      <div style="display:flex; gap:16px; flex-wrap:wrap;">
+      <div class="page-head"><div><h2>Live Surveillance</h2><p class="subtitle">Streams your browser's camera through the real detection pipeline over a WebSocket.</p></div></div>
+      <div class="controls-row">
+        <div><label class="field-label">Zone</label><select id="liveZone"></select></div>
+        <div><label class="field-label">Input type</label><select id="liveInputMode"></select></div>
+        <label style="display:flex; align-items:center; gap:7px; color:var(--muted); font-size:12.5px; padding-bottom:9px;">
+          <input type="checkbox" id="liveShowBlindSpots"> Show coverage overlay
+        </label>
+        <button class="action" id="startLiveBtn" onclick="startLive()"><svg class="icon" viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></svg> Start Webcam</button>
+        <button class="action danger" onclick="stopLive()"><svg class="icon" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/></svg> Stop</button>
+      </div>
+      <div id="liveModeWarning"></div>
+      <div style="display:flex; gap:18px; flex-wrap:wrap; align-items:flex-start;">
         <div>
-          <div class="label">Your Camera</div>
+          <div class="label" style="color:var(--muted); font-size:10.5px; letter-spacing:1px; text-transform:uppercase; margin-bottom:6px;">Your Camera</div>
           <video id="localVideo" autoplay muted playsinline></video>
         </div>
         <div>
-          <div class="label">Detection Output</div>
-          <canvas id="outputCanvas" width="640" height="480"></canvas>
+          <div class="label" style="color:var(--muted); font-size:10.5px; letter-spacing:1px; text-transform:uppercase; margin-bottom:6px;">Detection Output</div>
+          <canvas class="view" id="outputCanvas" width="640" height="480"></canvas>
+          <div class="badge-row" id="liveInputBadges"></div>
+        </div>
+        <div style="min-width:220px; flex:1;">
+          <div class="panel" style="margin-bottom:0;">
+            <p class="panel-title"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg> Coverage Reliability</p>
+            <div class="bs-grid" id="liveBlindSpotGrid" style="grid-template-columns: repeat(8, 1fr);"></div>
+            <div class="bs-legend">
+              <span><i style="background:#3b5a2c"></i>High</span>
+              <span><i style="background:#6b5420"></i>Medium</span>
+              <span><i style="background:#6e3123"></i>Low</span>
+            </div>
+          </div>
         </div>
       </div>
-      <div class="log" id="liveLog"></div>
+      <div class="log" id="liveLog" style="margin-top:14px;"></div>
     </section>
 
     <section id="tab-zones" style="display:none">
-      <h2>Zone Management</h2>
+      <div class="page-head"><div><h2>Zone Management</h2><p class="subtitle">Every configured surveillance zone and its current source.</p></div></div>
       <table id="zoneTable"><thead><tr><th>Zone</th><th>Source</th><th>Status</th><th>Updated</th></tr></thead><tbody></tbody></table>
     </section>
 
     <section id="tab-alerts" style="display:none">
-      <h2>Alert History</h2>
+      <div class="page-head"><div><h2>Alert History</h2><p class="subtitle">Every threat-level alert raised by the pipeline, newest first.</p></div></div>
       <table id="alertTable"><thead><tr><th>Level</th><th>Zone</th><th>Track</th><th>Reason</th><th>State</th><th>Action</th></tr></thead><tbody></tbody></table>
     </section>
 
     <section id="tab-gestures" style="display:none">
-      <h2>Gesture Controls</h2>
-      <p class="label">Open palm = confirm · Thumbs up = reviewed · Thumbs down = dismiss · Swipe = switch zone</p>
-      <button class="action" onclick="startGestures()">Start Gesture Recognition</button>
-      <button class="action danger" onclick="stopGestures()">Stop</button>
+      <div class="page-head"><div><h2>Gesture Controls</h2><p class="subtitle">17-gesture defense hand-signal vocabulary, including danger/assistance signals wired to real alerts.</p></div></div>
+      <div class="banner warn"><svg class="icon" viewBox="0 0 24 24"><path d="M12 3l10 18H2z"/><path d="M12 10v4M12 17v.01"/></svg> <div>Open palm = confirm · Thumbs up = reviewed · Thumbs down = dismiss · Swipe = switch zone · Held fist / distress wave / both-hands-raised = danger signal (raises a real HIGH alert). Classification logic is unit-tested against synthetic landmarks only — verify against a real camera and hand before relying on this for a demo.</div></div>
+      <div class="controls-row">
+        <button class="action" onclick="startGestures()"><svg class="icon" viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></svg> Start Gesture Recognition</button>
+        <button class="action danger" onclick="stopGestures()"><svg class="icon" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/></svg> Stop</button>
+      </div>
       <div class="log" id="gestureLog"></div>
     </section>
 
     <section id="tab-security" style="display:none">
-      <h2>Security Log</h2>
-      <p class="label">Commander-only. Every live config change and every file-integrity mismatch (software tampered on disk) appears here — not just alerts shown to officers.</p>
+      <div class="page-head"><div><h2>Security Log</h2><p class="subtitle">Commander-only. Every live config change and every file-integrity mismatch (software tampered on disk) appears here — not just alerts shown to officers.</p></div></div>
       <table id="securityTable"><thead><tr><th>Time</th><th>Kind</th><th>Actor</th><th>Detail</th></tr></thead><tbody></tbody></table>
     </section>
 
@@ -212,10 +377,26 @@
 </div>
 
 <script>
+// ---------------------------------------------------------------------------
+// Small set of inline icon strings for HTML that's built dynamically at
+// runtime (banners, badges) -- plain stroke-based SVG, no icon font / CDN,
+// so the UI stays fully offline-capable (see README "Offline operation").
+// Static markup above embeds the same SVGs directly rather than through
+// this object; this object exists only for the template strings below.
+// ---------------------------------------------------------------------------
+const ICONS = {
+  INFO: '<svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/></svg>',
+  WARN: '<svg class="icon" viewBox="0 0 24 24"><path d="M12 3l10 18H2z"/><path d="M12 10v4M12 17v.01"/></svg>',
+  DANGER: '<svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15 9l-6 6M9 9l6 6"/></svg>',
+  CPU: '<svg class="icon" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.5 4.5l2 2M17.5 17.5l2 2M19.5 4.5l-2 2M6.5 17.5l-2 2"/></svg>',
+};
+
 const API = "";
-let liveWS = null, liveStream = null, liveInterval = null;
+let liveWS = null, liveStream = null, liveInterval = null, liveBlindSpotInterval = null;
 let gestureWS = null, gestureStream = null, gestureInterval = null;
 let currentUser = null;
+let inputModesCache = null;
+let currentLiveInputMode = 'auto';
 
 async function checkAuth() {
   try {
@@ -235,9 +416,12 @@ async function checkAuth() {
     document.getElementById('appRoot').style.display = 'block';
     document.getElementById('userBadge').innerHTML =
       `${currentUser.display_name}<span class="role-badge">${currentUser.role}</span>`;
-    document.getElementById('securityNavBtn').style.display = currentUser.role === 'commander' ? 'block' : 'none';
+    const isCommander = currentUser.role === 'commander';
+    document.getElementById('securityNavBtn').style.display = isCommander ? 'flex' : 'none';
+    document.getElementById('adminNavLabel').style.display = isCommander ? 'block' : 'none';
     refreshHealth();
     loadZones();
+    loadInputModes();
   } catch (e) {
     document.getElementById('loginScreen').style.display = 'flex';
     document.getElementById('changePwScreen').style.display = 'none';
@@ -314,7 +498,7 @@ document.querySelectorAll('nav button').forEach(btn => {
     document.querySelectorAll('main section').forEach(s => s.style.display = 'none');
     document.getElementById('tab-' + btn.dataset.tab).style.display = 'block';
     if (btn.dataset.tab === 'zones') loadZones();
-    if (btn.dataset.tab === 'alerts') loadAlerts();
+    if (btn.dataset.tab === 'alerts') { loadAlerts(); }
     if (btn.dataset.tab === 'security') loadSecurityLog();
   });
 });
@@ -338,11 +522,58 @@ async function refreshHealth() {
     const d = await r.json();
     document.getElementById('healthStatus').textContent =
       `backend online · model ${d.model} · live cams: ${d.live_camera_count}`;
+    document.getElementById('healthDot').className = 'dot online';
     document.getElementById('modelName').textContent = d.model;
     document.getElementById('liveCount').textContent = d.live_camera_count;
   } catch (e) {
     document.getElementById('healthStatus').textContent = 'backend unreachable';
+    document.getElementById('healthDot').className = 'dot offline';
   }
+}
+
+async function loadInputModes() {
+  try {
+    const r = await fetch(API + '/api/input-modes');
+    const data = await r.json();
+    inputModesCache = data.modes;
+    [document.getElementById('uploadInputMode'), document.getElementById('liveInputMode')].forEach(sel => {
+      sel.innerHTML = '';
+      data.modes.forEach(m => {
+        const opt = document.createElement('option');
+        opt.value = m.mode;
+        opt.textContent = m.supported ? m.label : `${m.label} (unsupported)`;
+        sel.appendChild(opt);
+      });
+    });
+    document.getElementById('uploadInputMode').addEventListener('change', updateUploadModeWarning);
+    document.getElementById('liveInputMode').addEventListener('change', () => {
+      currentLiveInputMode = document.getElementById('liveInputMode').value;
+      updateLiveModeWarning();
+    });
+    updateUploadModeWarning();
+  } catch (e) { /* backend unreachable -- selectors just stay empty */ }
+}
+
+function modeInfo(mode) {
+  return (inputModesCache || []).find(m => m.mode === mode);
+}
+
+function bannerHTML(cls, icon, text) {
+  return `<div class="banner ${cls}">${ICONS[icon]}<div>${text}</div></div>`;
+}
+
+function updateUploadModeWarning() {
+  const mode = document.getElementById('uploadInputMode').value;
+  const info = modeInfo(mode);
+  const el = document.getElementById('uploadModeWarning');
+  el.innerHTML = (info && !info.supported) ? bannerHTML('danger', 'DANGER', info.caveat) : '';
+}
+
+function updateLiveModeWarning() {
+  const mode = document.getElementById('liveInputMode').value;
+  const info = modeInfo(mode);
+  const el = document.getElementById('liveModeWarning');
+  el.innerHTML = (info && !info.supported) ? bannerHTML('danger', 'DANGER', info.caveat) : '';
 }
 
 async function loadZones() {
@@ -373,10 +604,41 @@ async function loadAlerts() {
   tbody.innerHTML = '';
   alerts.slice(0, 50).forEach(a => {
     const tr = document.createElement('tr');
-    tr.innerHTML = `<td><span class="pill ${a.level}">${a.level}</span></td><td>${a.zone_id}</td><td>${a.track_id ?? '—'}</td><td>${a.reason}</td><td>${a.state}</td>
-      <td><button class="action secondary" onclick="alertAction(${a.id},'confirm')">✓</button>
-          <button class="action danger" onclick="alertAction(${a.id},'dismiss')">✕</button></td>`;
+    const flashClass = (a.level === 'HIGH' && a.state !== 'dismissed' && a.state !== 'confirmed') ? ' flash' : '';
+    tr.innerHTML = `<td><span class="pill ${a.level}${flashClass}">${a.level}</span></td><td>${a.zone_id}</td><td>${a.track_id ?? '—'}</td><td>${a.reason}</td><td>${a.state}</td>
+      <td><button class="action secondary" style="padding:4px 10px;" onclick="alertAction(${a.id},'confirm')">✓</button>
+          <button class="action danger" style="padding:4px 10px;" onclick="alertAction(${a.id},'dismiss')">✕</button></td>`;
     tbody.appendChild(tr);
+  });
+  drawAlertLevelChart(alerts);
+}
+
+function drawAlertLevelChart(alerts) {
+  const canvas = document.getElementById('alertLevelChart');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width, h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+  const counts = {LOW: 0, MEDIUM: 0, HIGH: 0};
+  alerts.forEach(a => { if (counts[a.level] !== undefined) counts[a.level]++; });
+  const colors = {LOW: '#6d7a82', MEDIUM: '#c99a3a', HIGH: '#e0725a'};
+  const labels = Object.keys(counts);
+  const max = Math.max(1, ...Object.values(counts));
+  const barW = (w - 40) / labels.length;
+  const chartH = h - 30;
+  ctx.font = '11px "Segoe UI", sans-serif';
+  labels.forEach((label, i) => {
+    const val = counts[label];
+    const barH = (val / max) * (chartH - 10);
+    const x = 20 + i * barW;
+    const y = chartH - barH + 6;
+    ctx.fillStyle = colors[label];
+    ctx.fillRect(x + barW * 0.2, y, barW * 0.6, barH);
+    ctx.fillStyle = '#9c927c';
+    ctx.textAlign = 'center';
+    ctx.fillText(label, x + barW / 2, chartH + 20);
+    ctx.fillStyle = '#f2ecd9';
+    ctx.fillText(String(val), x + barW / 2, y - 4);
   });
 }
 
@@ -388,22 +650,39 @@ async function alertAction(id, action) {
 async function uploadVideo() {
   const fileInput = document.getElementById('videoFile');
   const zone = document.getElementById('uploadZone').value;
+  const inputMode = document.getElementById('uploadInputMode').value;
   if (!fileInput.files.length) { alert('Choose a video file first.'); return; }
   const fd = new FormData();
   fd.append('file', fileInput.files[0]);
-  const r = await fetch(`${API}/api/upload?zone_id=${encodeURIComponent(zone)}`, {method: 'POST', body: fd});
+  const r = await fetch(`${API}/api/upload?zone_id=${encodeURIComponent(zone)}&input_mode=${encodeURIComponent(inputMode)}`, {method: 'POST', body: fd});
   const data = await r.json();
-  document.getElementById('uploadProgress').textContent = 'Processing job ' + data.job_id + '...';
+  document.getElementById('uploadProgress').innerHTML = `<p class="subtitle">Processing job ${data.job_id}…</p>`;
   pollJob(data.job_id);
+}
+
+function inputClassificationBadges(ic) {
+  if (!ic) return '';
+  let html = '';
+  if (ic.pipeline_supported === false) {
+    html += bannerHTML('danger', 'DANGER', `${ic.message} ${ic.detail}`);
+  } else if (ic.detected_type) {
+    html += `<div class="badge-row">
+      <span class="badge accent">${ICONS.CPU} detected: ${ic.detected_type}${ic.detected_confidence != null ? ' ('+Math.round(ic.detected_confidence*100)+'%)' : ''}</span>
+      <span class="badge">pipeline: ${ic.pipeline}</span>
+    </div>`;
+  }
+  return html;
 }
 
 async function pollJob(jobId) {
   const r = await fetch(`${API}/api/jobs/${jobId}`);
   const job = await r.json();
-  document.getElementById('uploadProgress').textContent =
-    `Status: ${job.status}${job.progress != null ? ' (' + job.progress + '%)' : ''}`;
+  const pct = job.progress != null ? ` (${job.progress}%)` : '';
+  document.getElementById('uploadProgress').innerHTML =
+    `<p class="subtitle">Status: ${job.status}${pct}</p>${inputClassificationBadges(job.input_classification)}`;
   if (job.status === 'done') {
     const rep = job.report;
+    const inputCounts = Object.entries(rep.input_type_counts || {}).map(([k,v]) => `${k}: ${v}`).join(' · ') || '—';
     document.getElementById('uploadReport').innerHTML = `
       <div class="grid">
         <div class="card"><div class="label">Frames processed</div><div class="big">${rep.frames_processed}</div></div>
@@ -411,11 +690,15 @@ async function pollJob(jobId) {
         <div class="card"><div class="label">Movement events</div><div class="big">${rep.movement_events}</div></div>
         <div class="card"><div class="label">Tracks</div><div class="big">${rep.track_summaries.length}</div></div>
       </div>
-      <p><a class="action" style="display:inline-block;text-decoration:none;" href="${API}/api/jobs/${jobId}/report.csv">Download CSV report</a>
-         <a class="action secondary" style="display:inline-block;text-decoration:none;" href="${API}/api/jobs/${jobId}/video">View annotated video</a></p>
+      <div class="panel">
+        <p class="panel-title">${ICONS.CPU} Input type samples observed</p>
+        <p class="subtitle" style="margin:0;">${inputCounts}</p>
+      </div>
+      <p><a class="action" style="display:inline-flex;text-decoration:none;" href="${API}/api/jobs/${jobId}/report.csv">Download CSV report</a>
+         <a class="action secondary" style="display:inline-flex;text-decoration:none;margin-left:8px;" href="${API}/api/jobs/${jobId}/video">View annotated video</a></p>
     `;
   } else if (job.status === 'error') {
-    document.getElementById('uploadProgress').textContent = 'Error: ' + job.error;
+    document.getElementById('uploadProgress').innerHTML = bannerHTML('danger', 'DANGER', 'Error: ' + job.error);
   } else {
     setTimeout(() => pollJob(jobId), 1000);
   }
@@ -426,8 +709,33 @@ function wsURL(path) {
   return `${proto}//${location.host}${path}`;
 }
 
+function renderBlindSpotGrid(elId, summary) {
+  const el = document.getElementById(elId);
+  if (!el || !summary) return;
+  el.style.gridTemplateColumns = `repeat(${summary.cols}, 1fr)`;
+  el.innerHTML = '';
+  // cells come row-major from the API; render in that order so the grid
+  // matches the camera's actual layout (top-left = first cell).
+  const sorted = [...summary.cells].sort((a, b) => (a.row - b.row) || (a.col - b.col));
+  sorted.forEach(c => {
+    const div = document.createElement('div');
+    div.className = `bs-cell ${c.level}`;
+    div.title = c.reasons.join('; ');
+    el.appendChild(div);
+  });
+}
+
+async function loadLiveBlindSpots(zoneId) {
+  try {
+    const r = await fetch(`${API}/api/zones/${encodeURIComponent(zoneId)}/blind-spots`);
+    if (!r.ok) { document.getElementById('liveBlindSpotGrid').innerHTML = '<p class="subtitle" style="margin:0;">No coverage data yet for this zone.</p>'; return; }
+    renderBlindSpotGrid('liveBlindSpotGrid', await r.json());
+  } catch (e) { /* backend unreachable */ }
+}
+
 async function startLive() {
   const zone = document.getElementById('liveZone').value || 'Zone Alpha';
+  currentLiveInputMode = document.getElementById('liveInputMode').value;
   const video = document.getElementById('localVideo');
   try {
     liveStream = await navigator.mediaDevices.getUserMedia({video: true});
@@ -445,6 +753,7 @@ async function startLive() {
     const data = JSON.parse(ev.data);
     if (data.error) { log('liveLog', 'error: ' + data.error); return; }
     log('liveLog', `#${data.frame_index} ${data.category} persons=${data.person_count} alerts=${data.alerts.length}`);
+    document.getElementById('liveInputBadges').innerHTML = inputClassificationBadges(data.input_classification);
     if (data.annotated_frame) {
       const img = new Image();
       img.onload = () => ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
@@ -460,12 +769,16 @@ async function startLive() {
     if (!liveWS || liveWS.readyState !== 1) return;
     sendCtx.drawImage(video, 0, 0, 640, 480);
     const b64 = sendCanvas.toDataURL('image/jpeg', 0.7);
-    liveWS.send(JSON.stringify({frame: b64}));
+    liveWS.send(JSON.stringify({frame: b64, input_mode: currentLiveInputMode, show_blind_spots: document.getElementById('liveShowBlindSpots').checked}));
   }, 200); // 5 fps upstream to keep the CPU-only backend responsive
+
+  loadLiveBlindSpots(zone);
+  liveBlindSpotInterval = setInterval(() => loadLiveBlindSpots(zone), 4000);
 }
 
 function stopLive() {
   if (liveInterval) clearInterval(liveInterval);
+  if (liveBlindSpotInterval) clearInterval(liveBlindSpotInterval);
   if (liveWS) liveWS.close();
   if (liveStream) liveStream.getTracks().forEach(t => t.stop());
   log('liveLog', 'stopped');
@@ -482,7 +795,8 @@ async function startGestures() {
   gestureWS.onmessage = (ev) => {
     const data = JSON.parse(ev.data);
     if (data.error) { log('gestureLog', 'error: ' + data.error); return; }
-    log('gestureLog', `${data.gesture} (${data.confidence.toFixed(2)}) -> ${data.action}`);
+    const tag = data.is_danger ? ' [DANGER SIGNAL]' : '';
+    log('gestureLog', `${data.gesture} (${data.confidence.toFixed(2)}) -> ${data.action || 'alert #' + data.alert_id}${tag}`);
   };
   const sendCanvas = document.createElement('canvas');
   sendCanvas.width = 480; sendCanvas.height = 360;
@@ -513,7 +827,7 @@ function log(elId, msg) {
 }
 
 checkAuth();
-setInterval(() => { if (currentUser) refreshHealth(); }, 5000);
+setInterval(() => { if (currentUser) { refreshHealth(); loadAlerts(); } }, 5000);
 </script>
 </body>
 </html>

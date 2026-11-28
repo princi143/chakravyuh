@@ -35,6 +35,7 @@ from modules.video_input import ZonePipeline, process_uploaded_video
 from modules.report_generator import ReportBuilder
 from modules.zone_manager import ZoneManager
 from modules.threat_assessment import ThreatLevel
+from modules.input_classifier import OperatorInputMode
 
 app = FastAPI(title="CHAKRAVYUH API")
 app.add_middleware(
@@ -312,6 +313,38 @@ def reject_pending_change(change_id: int, payload: dict, session: Session = Depe
     return {"ok": True, "change": change}
 
 
+@app.get("/api/input-modes")
+def input_modes(_: Session = Depends(require_session)):
+    """
+    What footage-type modes the UI can offer, and which are actually backed
+    by a validated pipeline vs. carry an unsupported-pipeline caveat --
+    computed from the same modules.input_classifier.resolve_pipeline() the
+    live/upload pipelines use, so this list can never drift out of sync with
+    what processing actually does.
+    """
+    from modules.input_classifier import resolve_pipeline, OperatorInputMode as _Mode
+    modes = []
+    for m in config.SUPPORTED_INPUT_MODES:
+        mode = _Mode.from_str(m)
+        # AUTO's real caveat ("couldn't confidently detect this frame") only
+        # makes sense per-frame at runtime (see PipelineResult.input_classification)
+        # -- showing it here, where there's no actual frame, would read as a
+        # permanent limitation of auto-detect rather than an occasional
+        # per-frame outcome, so the static capabilities list leaves it null.
+        info = resolve_pipeline(mode, None) if mode != _Mode.AUTO else {"supported": True, "message": None}
+        modes.append({
+            "mode": m,
+            "label": {
+                "auto": "Auto-detect", "daylight_rgb": "Standard RGB (daylight)",
+                "night_vision": "Night Vision", "mountain_border": "Mountain-Border (daylight)",
+                "thermal": "Thermal",
+            }.get(m, m),
+            "supported": info["supported"],
+            "caveat": info["message"],
+        })
+    return {"modes": modes, "thermal_pipeline_available": config.THERMAL_PIPELINE_AVAILABLE}
+
+
 # --- zones -----------------------------------------------------------------
 
 @app.get("/api/zones")
@@ -405,10 +438,15 @@ def review_alert(alert_id: int, session: Session = Depends(require_session)):
 # --- uploaded video processing ------------------------------------------
 
 @app.post("/api/upload")
-async def upload_video(file: UploadFile = File(...), zone_id: str = "Zone Alpha", session: Session = Depends(require_session)):
+async def upload_video(file: UploadFile = File(...), zone_id: str = "Zone Alpha", input_mode: str = "auto", session: Session = Depends(require_session)):
     ext = Path(file.filename).suffix.lower()
     if ext not in config.SUPPORTED_VIDEO_EXT:
         raise HTTPException(400, f"Unsupported file type {ext}")
+
+    # Validate against the real enum rather than trusting the client string
+    # verbatim -- an unrecognized value falls back to "auto" (see
+    # OperatorInputMode.from_str), it never silently breaks the job.
+    input_mode = OperatorInputMode.from_str(input_mode).value
 
     job_id = uuid.uuid4().hex[:12]
     raw_path = config.FOOTAGE_DIR / f"{job_id}{ext}"
@@ -416,13 +454,13 @@ async def upload_video(file: UploadFile = File(...), zone_id: str = "Zone Alpha"
         shutil.copyfileobj(file.file, f)
 
     _zone_manager.assign_source(zone_id, "upload", file.filename)
-    _jobs[job_id] = {"status": "queued", "progress": 0, "zone_id": zone_id, "video_name": file.filename}
+    _jobs[job_id] = {"status": "queued", "progress": 0, "zone_id": zone_id, "video_name": file.filename, "input_mode": input_mode}
 
-    asyncio.create_task(_run_job(job_id, raw_path, zone_id))
+    asyncio.create_task(_run_job(job_id, raw_path, zone_id, input_mode))
     return {"job_id": job_id, "status": "queued"}
 
 
-async def _run_job(job_id: str, raw_path: Path, zone_id: str):
+async def _run_job(job_id: str, raw_path: Path, zone_id: str, input_mode: str = "auto"):
     job = _jobs[job_id]
     job["status"] = "processing"
     # Fresh pipeline (own detector, own tracker state) per upload job -- an
@@ -431,6 +469,7 @@ async def _run_job(job_id: str, raw_path: Path, zone_id: str):
     # same zone label. Kept on the job record so /api/alerts can still read
     # its history after processing finishes.
     pipeline = ZonePipeline(zone_id)
+    pipeline.set_input_mode(input_mode)
     job["_pipeline"] = pipeline
     builder = ReportBuilder(video_name=raw_path.name)
     output_path = config.PROCESSED_DIR / f"{job_id}_annotated.mp4"
@@ -439,12 +478,13 @@ async def _run_job(job_id: str, raw_path: Path, zone_id: str):
 
     def do_work():
         for update in process_uploaded_video(raw_path, pipeline, output_path):
-            builder.record_frame(update["analysis"], update["result"].alerts)
+            builder.record_frame(update["analysis"], update["result"].alerts, update["result"].input_classification)
             _log_blind_spot_transition(zone_id, update["result"].blind_spot_transition, update["frame_idx"])
             job["progress"] = (
                 round(100 * update["frame_idx"] / update["total_frames"], 1)
                 if update["total_frames"] else None
             )
+            job["input_classification"] = update["result"].input_classification
         return builder.build()
 
     try:
@@ -463,6 +503,7 @@ async def _run_job(job_id: str, raw_path: Path, zone_id: str):
             "category_counts": report.category_counts,
             "alert_counts_by_level": report.alert_counts_by_level,
             "track_summaries": report.track_summaries,
+            "input_type_counts": report.input_type_counts,
         }
         job["report_csv"] = str(report_path)
         job["annotated_video"] = str(output_path)
@@ -525,6 +566,13 @@ async def ws_live(websocket: WebSocket, zone_id: str):
             b64 = msg.get("frame")
             if not b64:
                 continue
+            if "input_mode" in msg:
+                # Cheap to call every message -- just a string compare/set,
+                # not a pipeline rebuild -- so the operator can switch modes
+                # mid-stream (e.g. dusk turning into real night) without
+                # reconnecting.
+                pipeline.set_input_mode(msg.get("input_mode"))
+
             jpg_bytes = base64.b64decode(b64.split(",")[-1])
             arr = np.frombuffer(jpg_bytes, dtype=np.uint8)
             frame = cv2.imdecode(arr, cv2.IMREAD_COLOR)
@@ -545,6 +593,7 @@ async def ws_live(websocket: WebSocket, zone_id: str):
                 "per_person": result.per_person,
                 "alerts": result.alerts,
                 "blind_spot_transition": result.blind_spot_transition,
+                "input_classification": result.input_classification,
                 "annotated_frame": f"data:image/jpeg;base64,{annotated_b64}" if annotated_b64 else None,
             })
     except WebSocketDisconnect:
