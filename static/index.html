@@ -76,6 +76,15 @@
   select { background: var(--panel); color: var(--text); border: 1px solid var(--panel-border); padding: 6px; border-radius: 4px; }
   .log { font-family: monospace; font-size: 11px; color: var(--muted); max-height: 200px; overflow-y: auto; background: #121110; padding: 10px; border-radius: 4px; }
   .warn-banner { background: var(--olive-deep); border: 1px solid var(--olive); color: #e3e6c2; padding: 8px 14px; border-radius: 4px; margin-bottom: 14px; font-size: 12px; }
+  .gesture-readout {
+    font-size: 22px; font-weight: 700; letter-spacing: 0.5px; padding: 14px 18px;
+    border-radius: 6px; border: 1px solid var(--panel-border); background: var(--panel);
+    transition: background 0.15s, border-color 0.15s, color 0.15s;
+  }
+  .gesture-readout-idle { color: var(--muted); font-weight: 400; font-size: 14px; }
+  .gesture-readout-control { color: var(--accent); border-color: var(--accent); }
+  .gesture-readout-danger { color: #ffe6d2; background: var(--copper-deep); border-color: var(--copper); }
+  tr.danger-row td, td.danger-row { color: #ffb37a; }
   #loginScreen, #changePwScreen {
     position: fixed; inset: 0; background: var(--bg); display: flex;
     align-items: center; justify-content: center; z-index: 100;
@@ -195,9 +204,41 @@
 
     <section id="tab-gestures" style="display:none">
       <h2>Gesture Controls</h2>
-      <p class="label">Open palm = confirm · Thumbs up = reviewed · Thumbs down = dismiss · Swipe = switch zone</p>
-      <button class="action" onclick="startGestures()">Start Gesture Recognition</button>
-      <button class="action danger" onclick="stopGestures()">Stop</button>
+      <p class="label">10 defense hand signals, modeled on real silent field signaling used when radio isn't an option. Two of the ten (held fist, both hands raised) are DANGER signals that raise a real HIGH alert, not just a UI action — see "Live Camera" tab to confirm the alert landed.</p>
+      <p>
+        <button class="action" id="startGestureBtn" onclick="startGestures()">Start Gesture Recognition</button>
+        <button class="action danger" onclick="stopGestures()">Stop</button>
+      </p>
+      <div style="display:flex; gap:16px; flex-wrap:wrap; align-items:flex-start;">
+        <div>
+          <div class="label">Your Camera</div>
+          <video id="gestureVideo" autoplay muted playsinline></video>
+        </div>
+        <div style="min-width:260px;">
+          <div class="label">Recognized Gesture</div>
+          <div id="gestureReadout" class="gesture-readout gesture-readout-idle">No camera running</div>
+          <div id="gestureMeaning" class="label" style="margin-top:6px;"></div>
+        </div>
+      </div>
+
+      <h3 style="margin-top:22px;">Reference: the 10 signals</h3>
+      <table id="gestureRefTable">
+        <thead><tr><th>Show this</th><th>Means</th><th>Type</th></tr></thead>
+        <tbody>
+          <tr><td>Open palm, held up</td><td>Halt / Stop</td><td>Control</td></tr>
+          <tr><td>Closed fist, held ~1s</td><td><b>DANGER</b> — enemy/threat in sight</td><td class="danger-row">Danger alert</td></tr>
+          <tr><td>Thumbs up</td><td>All clear / Acknowledged</td><td>Control</td></tr>
+          <tr><td>Thumbs down</td><td>Negative / Problem</td><td>Control</td></tr>
+          <tr><td>Point with index finger</td><td>Direction indicator</td><td>Control</td></tr>
+          <tr><td>Peace sign (V)</td><td>Numeral 2 (e.g. headcount)</td><td>Control</td></tr>
+          <tr><td>Three fingers up</td><td>Numeral 3</td><td>Control</td></tr>
+          <tr><td>OK sign (pinch)</td><td>All clear / Message understood</td><td>Control</td></tr>
+          <tr><td>Call sign ("shaka")</td><td>Request radio contact</td><td>Control</td></tr>
+          <tr><td>Both hands raised, held ~1s</td><td><b>DANGER</b> — request assistance</td><td class="danger-row">Danger alert</td></tr>
+        </tbody>
+      </table>
+      <p class="label" style="margin-top:10px;">Also recognized but not in the core 10: four fingers, swipe left/right/up/down (zone/view controls), and a rapid side-to-side distress wave (a third danger signal, for when no static sign is practical).</p>
+
       <div class="log" id="gestureLog"></div>
     </section>
 
@@ -471,19 +512,73 @@ function stopLive() {
   log('liveLog', 'stopped');
 }
 
+const GESTURE_MEANINGS = {
+  open_palm:        { label: 'Open Palm',        meaning: 'Halt / Stop' },
+  closed_fist:      { label: 'Closed Fist',      meaning: 'Halt marker (hold it to escalate to the Danger signal)' },
+  fist_held:        { label: 'Fist Held',        meaning: 'DANGER -- enemy/threat in sight', danger: true },
+  thumbs_up:        { label: 'Thumbs Up',        meaning: 'All clear / Acknowledged' },
+  thumbs_down:      { label: 'Thumbs Down',      meaning: 'Negative / Problem' },
+  index_point:      { label: 'Index Point',      meaning: 'Direction indicator' },
+  peace_sign:       { label: 'Peace Sign',       meaning: 'Numeral 2 (e.g. headcount)' },
+  three_fingers:    { label: 'Three Fingers',    meaning: 'Numeral 3' },
+  four_fingers:     { label: 'Four Fingers',     meaning: 'Numeral 4' },
+  ok_sign:          { label: 'OK Sign',          meaning: 'All clear / Message understood' },
+  call_sign:        { label: 'Call Sign',        meaning: 'Request radio contact' },
+  swipe_left:       { label: 'Swipe Left',       meaning: 'Previous zone' },
+  swipe_right:      { label: 'Swipe Right',      meaning: 'Next zone' },
+  swipe_up:         { label: 'Swipe Up',         meaning: 'Zoom in' },
+  swipe_down:       { label: 'Swipe Down',       meaning: 'Zoom out' },
+  distress_wave:    { label: 'Distress Wave',    meaning: 'DANGER -- attract attention / distress', danger: true },
+  both_hands_raised:{ label: 'Both Hands Raised',meaning: 'DANGER -- request assistance', danger: true },
+};
+let gestureClearTimer = null;
+
+function setGestureReadout(text, cls) {
+  const el = document.getElementById('gestureReadout');
+  el.textContent = text;
+  el.className = 'gesture-readout ' + cls;
+}
+
 async function startGestures() {
   try {
     gestureStream = await navigator.mediaDevices.getUserMedia({video: true});
   } catch (e) {
     log('gestureLog', 'Could not access webcam: ' + e.message);
+    setGestureReadout('Could not access webcam', 'gesture-readout-idle');
     return;
   }
+  const previewVideo = document.getElementById('gestureVideo');
+  previewVideo.srcObject = gestureStream;
+  setGestureReadout('Camera on -- waiting for a hand...', 'gesture-readout-idle');
+  document.getElementById('gestureMeaning').textContent = '';
+
   gestureWS = new WebSocket(wsURL('/ws/gestures'));
+  gestureWS.onopen = () => log('gestureLog', 'connected -- camera live');
+  gestureWS.onerror = () => log('gestureLog', 'websocket error -- see browser console');
+  gestureWS.onclose = () => log('gestureLog', 'websocket closed');
   gestureWS.onmessage = (ev) => {
     const data = JSON.parse(ev.data);
-    if (data.error) { log('gestureLog', 'error: ' + data.error); return; }
-    log('gestureLog', `${data.gesture} (${data.confidence.toFixed(2)}) -> ${data.action}`);
+    if (data.error) {
+      log('gestureLog', 'error: ' + data.error);
+      setGestureReadout('Gesture model unavailable', 'gesture-readout-idle');
+      return;
+    }
+    const info = GESTURE_MEANINGS[data.gesture] || { label: data.gesture, meaning: '' };
+    const actionText = data.is_danger
+      ? (data.alert_id ? `HIGH alert #${data.alert_id} raised` : 'danger signal logged')
+      : (data.action || '');
+    log('gestureLog', `${info.label} (${data.confidence.toFixed(2)}) -> ${actionText}`);
+
+    setGestureReadout(info.label, data.is_danger ? 'gesture-readout-danger' : 'gesture-readout-control');
+    document.getElementById('gestureMeaning').textContent = info.meaning + (actionText ? ` -- ${actionText}` : '');
+
+    if (gestureClearTimer) clearTimeout(gestureClearTimer);
+    gestureClearTimer = setTimeout(() => {
+      setGestureReadout('No gesture detected', 'gesture-readout-idle');
+      document.getElementById('gestureMeaning').textContent = '';
+    }, 2500);
   };
+
   const sendCanvas = document.createElement('canvas');
   sendCanvas.width = 480; sendCanvas.height = 360;
   const sendCtx = sendCanvas.getContext('2d');
@@ -499,8 +594,12 @@ async function startGestures() {
 
 function stopGestures() {
   if (gestureInterval) clearInterval(gestureInterval);
+  if (gestureClearTimer) clearTimeout(gestureClearTimer);
   if (gestureWS) gestureWS.close();
   if (gestureStream) gestureStream.getTracks().forEach(t => t.stop());
+  document.getElementById('gestureVideo').srcObject = null;
+  setGestureReadout('No camera running', 'gesture-readout-idle');
+  document.getElementById('gestureMeaning').textContent = '';
   log('gestureLog', 'stopped');
 }
 
