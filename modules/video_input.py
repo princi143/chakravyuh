@@ -20,6 +20,7 @@ from modules.movement_analysis import MovementAnalyzer
 from modules.threat_assessment import ThreatEngine
 from modules.report_generator import ReportBuilder, RunReport
 from modules.blind_spot import BlindSpotAnalyzer
+from modules.input_classifier import InputClassifier, OperatorInputMode, resolve_pipeline
 
 
 COLORS = {
@@ -40,6 +41,7 @@ class PipelineResult:
     alerts: list[dict]
     annotated_frame: Optional[np.ndarray] = None
     blind_spot_transition: Optional[dict] = None
+    input_classification: Optional[dict] = None
 
 
 class ZonePipeline:
@@ -65,15 +67,39 @@ class ZonePipeline:
         self.movement_analyzer = MovementAnalyzer()
         self.threat_engine = ThreatEngine()
         self.blind_spot_analyzer = BlindSpotAnalyzer()
+        self.input_classifier = InputClassifier()
+        self.operator_input_mode = OperatorInputMode.AUTO
         self.frame_index = 0
         self.source_token = f"{zone_id}:{uuid.uuid4().hex[:8]}"
 
+    def set_input_mode(self, mode: Optional[str]) -> None:
+        """Operator override for what this feed actually is (see
+        modules/input_classifier.py). Safe to call every frame -- it's just a
+        string comparison, not a pipeline rebuild."""
+        self.operator_input_mode = OperatorInputMode.from_str(mode)
+
     def process_frame(self, frame: np.ndarray, draw: bool = True, show_blind_spots: bool = False) -> tuple[PipelineResult, object]:
+        if self.frame_index % config.INPUT_CLASSIFIER_SAMPLE_EVERY_N_FRAMES == 0:
+            self.input_classifier.classify(frame)
+        detected_type = self.input_classifier.smoothed_type()
+        pipeline_info = resolve_pipeline(self.operator_input_mode, detected_type)
+        last_classification = self.input_classifier.last_result
+
         detections = self.detector.detect_and_track(frame, source_token=self.source_token)
         analysis = self.movement_analyzer.analyze_frame(frame, detections, self.detector)
         alerts = self.threat_engine.evaluate(analysis, self.zone_id)
         self.blind_spot_analyzer.update(frame, detections)
         blind_spot_transition = self.blind_spot_analyzer.check_coverage_alert(config.BLIND_SPOT_ALERT_THRESHOLD)
+
+        input_classification = {
+            "selected_mode": self.operator_input_mode.value,
+            "detected_type": detected_type.value if detected_type else None,
+            "detected_confidence": last_classification.confidence if last_classification else None,
+            "pipeline": pipeline_info["pipeline"],
+            "pipeline_supported": pipeline_info["supported"],
+            "message": pipeline_info["message"],
+            "detail": pipeline_info["detail"],
+        }
 
         annotated = frame
         if draw:
@@ -96,6 +122,19 @@ class ZonePipeline:
                         cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 1, cv2.LINE_AA)
             if show_blind_spots:
                 annotated = self.blind_spot_analyzer.draw_overlay(annotated)
+            if not pipeline_info["supported"]:
+                # Burned into the annotated/recorded output too, not just the
+                # JSON -- a saved clip or screenshot must carry the same
+                # "don't trust this" caveat as the live UI, per the project
+                # brief's rule against silently presenting an unsupported
+                # pipeline's output as reliable.
+                h, w = annotated.shape[:2]
+                cv2.rectangle(annotated, (0, h - 28), (w, h), (0, 0, 180), -1)
+                cv2.putText(annotated, pipeline_info["message"], (8, h - 9),
+                            cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 1, cv2.LINE_AA)
+            elif detected_type is not None:
+                cv2.putText(annotated, f"input: {detected_type.value}", (10, 44),
+                            cv2.FONT_HERSHEY_SIMPLEX, 0.45, (200, 200, 200), 1, cv2.LINE_AA)
 
         self.frame_index += 1
         return PipelineResult(
@@ -112,6 +151,7 @@ class ZonePipeline:
             } for a in alerts],
             annotated_frame=annotated,
             blind_spot_transition=blind_spot_transition,
+            input_classification=input_classification,
         ), analysis
 
 

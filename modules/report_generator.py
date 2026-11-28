@@ -7,6 +7,7 @@ import csv
 import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from typing import Optional
 
 import config
 
@@ -22,6 +23,7 @@ class RunReport:
     category_counts: dict
     alert_counts_by_level: dict
     track_summaries: list[dict]  # per track_id: first_seen, last_seen, total frames, avg confidence
+    input_type_counts: dict = field(default_factory=dict)  # detected_type -> number of classified samples
     generated_at: float = field(default_factory=time.time)
 
     def to_csv(self, path: Path) -> Path:
@@ -43,6 +45,10 @@ class RunReport:
             for k, v in self.alert_counts_by_level.items():
                 writer.writerow([k, v])
             writer.writerow([])
+            writer.writerow(["detected_input_type", "classified_sample_count"])
+            for k, v in self.input_type_counts.items():
+                writer.writerow([k, v])
+            writer.writerow([])
             writer.writerow(["track_id", "first_seen_s", "last_seen_s", "frames_seen", "avg_confidence"])
             for t in self.track_summaries:
                 writer.writerow([t["track_id"], t["first_seen_s"], t["last_seen_s"], t["frames_seen"], t["avg_confidence"]])
@@ -61,11 +67,21 @@ class ReportBuilder:
         self._track_frames: dict[int, dict] = {}
         self.person_detection_events = 0
         self.movement_events = 0
+        self.input_type_counts: dict[str, int] = {}
 
-    def record_frame(self, analysis, alerts: list[dict]) -> None:
+    def record_frame(self, analysis, alerts: list[dict], input_classification: Optional[dict] = None) -> None:
         """alerts: list of plain dicts as produced by ZonePipeline.process_frame
-        (each has a "level" key with value "LOW"/"MEDIUM"/"HIGH"), not Alert objects."""
+        (each has a "level" key with value "LOW"/"MEDIUM"/"HIGH"), not Alert objects.
+        input_classification: the dict ZonePipeline.process_frame attaches to
+        PipelineResult.input_classification. Its detected_type is the
+        majority-vote SMOOTHED label (see InputClassifier.smoothed_type()),
+        carried forward between actual classification samples -- so this
+        counts frames by their current smoothed input type, i.e. a
+        time-weighted distribution, not a count of raw classification calls."""
         self.frames_processed += 1
+        if input_classification and input_classification.get("detected_type"):
+            dt = input_classification["detected_type"]
+            self.input_type_counts[dt] = self.input_type_counts.get(dt, 0) + 1
         cat = analysis.category.value
         self.category_counts[cat] = self.category_counts.get(cat, 0) + 1
 
@@ -115,4 +131,5 @@ class ReportBuilder:
             category_counts=self.category_counts,
             alert_counts_by_level=self.alert_counts_by_level,
             track_summaries=track_summaries,
+            input_type_counts=self.input_type_counts,
         )
